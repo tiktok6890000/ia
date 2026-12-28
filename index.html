@@ -3,486 +3,187 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Explorador de Lugares y Fotos</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <title>Lugares Turísticos</title>
   <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --purple: #c084fc;
-      --border: #334155;
-    }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 14px; max-width: 920px; margin: 0 auto; }
-    header { margin-bottom: 12px; }
-    h1 { font-size: 1.3rem; }
-    .sub { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
-    .search-bar { display: flex; gap: 8px; margin: 12px 0; }
-    input, select {
-      padding: 11px 12px; border-radius: 10px;
-      border: 1px solid var(--border); background: #0b1220; color: var(--text); font-size: 0.92rem;
+    body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 820px; margin: 0 auto; }
+    .search { display: flex; gap: 8px; margin-bottom: 14px; }
+    input {
+      flex: 1; padding: 12px; border-radius: 10px;
+      border: 1px solid #334155; background: #0b1220; color: #f8fafc; font-size: 1rem;
     }
-    input { flex: 1; }
     button {
-      padding: 11px 16px; border-radius: 10px; border: none;
-      background: var(--accent); color: #0b1220; font-weight: 700; cursor: pointer;
+      padding: 12px 16px; border-radius: 10px; border: none;
+      background: #38bdf8; color: #0b1220; font-weight: 700; cursor: pointer;
     }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-    .chip {
-      background: var(--card); color: var(--text); border: 1px solid var(--border);
-      padding: 6px 10px; border-radius: 999px; font-size: 0.8rem; cursor: pointer;
+    .msg { color: #94a3b8; font-size: 0.9rem; margin-bottom: 16px; }
+    .place-block { margin-bottom: 26px; }
+    .place-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 10px; color: #f8fafc; }
+    .photos { display: flex; flex-direction: column; gap: 10px; }
+    .photos img {
+      width: 100%; max-height: 360px; object-fit: cover;
+      border-radius: 10px; background: #1e293b; display: block;
     }
-    #status { color: var(--muted); font-size: 0.85rem; margin-bottom: 10px; }
-    #map { height: 260px; width: 100%; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 14px; z-index: 1; }
-    .section-title { font-size: 1rem; font-weight: 700; margin: 16px 0 8px; color: var(--accent); }
-    .info-box {
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 12px; margin-bottom: 14px; display: none;
-    }
-    .info-box h2 { font-size: 1.05rem; margin-bottom: 6px; }
-    .info-box p { font-size: 0.88rem; color: #cbd5e1; line-height: 1.4; }
-    .places-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 14px; }
-    .place-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 12px; display: flex; flex-direction: column; gap: 8px;
-    }
-    .place-name { font-weight: 700; font-size: 1rem; }
-    .place-tag { font-size: 0.8rem; color: var(--green); text-transform: capitalize; }
-    .place-actions { display: flex; gap: 8px; }
-    .btn-sm {
-      flex: 1; padding: 9px 10px; border-radius: 8px; font-size: 0.85rem;
-      border: 1px solid var(--border); background: #0b1220; color: var(--text); cursor: pointer;
-    }
-    .btn-sm.primary { background: var(--accent); color: #0b1220; border: none; font-weight: 700; }
-
-    .gallery { display: flex; flex-direction: column; gap: 12px; }
-    .photo-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      overflow: hidden; display: flex; flex-direction: column; text-decoration: none;
-    }
-    .photo-card img {
-      width: 100%; max-height: 340px; object-fit: cover;
-      display: block; background: #0b1220;
-    }
-    .photo-meta { padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; }
-    .photo-badge {
-      align-self: flex-start; font-size: 0.72rem; font-weight: 700;
-      padding: 2px 8px; border-radius: 999px;
-      background: rgba(56, 189, 248, 0.16); color: var(--accent);
-    }
-    .photo-badge.openverse { background: rgba(192, 132, 252, 0.18); color: var(--purple); }
-    .photo-badge.geo { background: rgba(34, 197, 94, 0.16); color: var(--green); }
-    .photo-badge.zone { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
-    .photo-title { font-size: 0.92rem; font-weight: 600; color: var(--text); word-break: break-word; }
-    .photo-sub { font-size: 0.78rem; color: var(--muted); }
-    .empty { color: var(--muted); font-size: 0.88rem; }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Explorador de Lugares y Fotos</h1>
-    <p class="sub">Creado por David Monje • Mapa libre + Openverse + Wikimedia/Geo (gratis)</p>
-  </header>
-
-  <div class="search-bar">
-    <input id="q" type="text" placeholder="Ej: Lago de Yojoa, Copán Ruinas, Roatán..." autocomplete="off" />
+  <div class="search">
+    <input id="q" type="text" placeholder="Buscar lugar o zona (ej: Olancho, Lago de Yojoa)..." autocomplete="off" />
     <button id="btn">Buscar</button>
   </div>
+  <div id="msg" class="msg">Escribe un lugar para ver solo nombres y fotos.</div>
+  <div id="feed"></div>
 
-  <div class="toolbar">
-    <select id="sourceSelect" aria-label="Fuente de fotos">
-      <option value="all">Fuente: Todas (Openverse + Commons + Geo)</option>
-      <option value="openverse">Fuente: Openverse primero</option>
-      <option value="commons">Fuente: Wikimedia + Geo</option>
-    </select>
-    <input id="mapillaryToken" type="password" placeholder="Token Mapillary (opcional)" style="max-width:210px;" />
-  </div>
-
-  <div class="chips">
-    <button class="chip" data-q="Lago de Yojoa">Lago de Yojoa</button>
-    <button class="chip" data-q="Tegucigalpa">Tegucigalpa</button>
-    <button class="chip" data-q="Copán Ruinas">Copán Ruinas</button>
-    <button class="chip" data-q="Roatán">Roatán</button>
-    <button class="chip" data-q="Tela">Tela</button>
-  </div>
-
-  <div id="status">Listo para buscar cualquier lugar.</div>
-  <div id="map"></div>
-
-  <div id="info" class="info-box">
-    <h2 id="placeTitle"></h2>
-    <p id="placeDesc"></p>
-  </div>
-
-  <div class="section-title">Lugares turísticos por nombre</div>
-  <div id="places" class="places-grid"><p class="empty">Busca una zona para ver atractivos cercanos.</p></div>
-
-  <div id="fotosSection" class="section-title">Fotos desglosadas</div>
-  <div id="gallery" class="gallery"></div>
-
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const qInput = document.getElementById("q");
-    const sourceSelect = document.getElementById("sourceSelect");
-    const mapillaryInput = document.getElementById("mapillaryToken");
-    const statusEl = document.getElementById("status");
-    const placesEl = document.getElementById("places");
-    const galleryEl = document.getElementById("gallery");
-    const fotosSection = document.getElementById("fotosSection");
-    const infoEl = document.getElementById("info");
-    const placeTitle = document.getElementById("placeTitle");
-    const placeDesc = document.getElementById("placeDesc");
+    const msgEl = document.getElementById("msg");
+    const feedEl = document.getElementById("feed");
 
-    let zonaActual = "Lago de Yojoa";
-    let coordsZona = { lat: 14.86, lon: -87.98 };
-    let ultimoLugar = { nombre: "Lago de Yojoa", lat: 14.86, lon: -87.98 };
-
-    const map = L.map("map").setView([14.86, -87.98], 7);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap"
-    }).addTo(map);
-    const markersLayer = L.layerGroup().addTo(map);
-
-    function escapeHtml(str = "") {
-      return String(str).replace(/[&<>"']/g, m => ({
+    function esc(s = "") {
+      return String(s).replace(/[&<>"']/g, m => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
       }[m]));
     }
 
-    async function buscarOpenverse(termino, limit = 12) {
-      try {
-        const url = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(termino)}&page_size=${limit}`;
-        const res = await fetch(url);
-        if (!res.ok) return [];
-        const data = await res.json();
-        return (data.results || [])
-          .filter(item => item.url && (item.thumbnail || item.url))
-          .map(item => ({
-            title: item.title || termino,
-            thumb: item.thumbnail || item.url,
-            full: item.url,
-            etiqueta: "Openverse",
-            clase: "openverse"
-          }));
-      } catch (_) {
-        return [];
-      }
-    }
-
-    async function buscarMapillaryGeo(lat, lon, token) {
-      if (!token) return [];
-      try {
-        const bbox = `${lon - 0.03},${lat - 0.03},${lon + 0.03},${lat + 0.03}`;
-        const url = `https://graph.mapillary.com/images?access_token=${encodeURIComponent(token)}&fields=id,thumb_1024_url&bbox=${bbox}&limit=8`;
-        const res = await fetch(url);
-        if (!res.ok) return [];
-        const data = await res.json();
-        return (data.data || [])
-          .filter(img => img.thumb_1024_url)
-          .map((img, i) => ({
-            title: `Vista de calle #${i + 1}`,
-            thumb: img.thumb_1024_url,
-            full: img.thumb_1024_url,
-            etiqueta: "Mapillary (calle)",
-            clase: "geo"
-          }));
-      } catch (_) {
-        return [];
-      }
-    }
-
-    async function obtenerInfoArchivos(titulos) {
-      if (!titulos.length) return [];
-      const titlesParam = titulos.slice(0, 25).map(t => encodeURIComponent(t)).join("|");
-      const url =
-        `https://commons.wikimedia.org/w/api.php?action=query&titles=${titlesParam}` +
-        `&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json&origin=*`;
-      const res = await fetch(url).then(r => r.json());
-      const pages = res.query?.pages ? Object.values(res.query.pages) : [];
-      return pages
-        .map(p => {
-          const info = p.imageinfo?.[0];
-          if (!info || !info.mime?.startsWith("image/")) return null;
-          return {
-            title: p.title.replace(/^File:/i, "").replace(/\.[^.]+$/, "").replace(/_/g, " "),
-            thumb: info.thumburl || info.url,
-            full: info.url
-          };
-        })
-        .filter(Boolean);
-    }
-
-    async function buscarCommonsTexto(termino, limit = 14) {
+    async function commonsTexto(term, limit = 8) {
       const url =
         `https://commons.wikimedia.org/w/api.php?action=query&generator=search` +
-        `&gsrnamespace=6&gsrsearch=${encodeURIComponent(termino)}&gsrlimit=${limit}` +
+        `&gsrnamespace=6&gsrsearch=${encodeURIComponent(term)}&gsrlimit=${limit}` +
         `&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json&origin=*`;
-      const res = await fetch(url).then(r => r.json());
-      const pages = res.query?.pages ? Object.values(res.query.pages) : [];
-      return pages
-        .map(p => {
-          const info = p.imageinfo?.[0];
-          if (!info || !info.mime?.startsWith("image/")) return null;
-          return {
-            title: p.title.replace(/^File:/i, "").replace(/\.[^.]+$/, "").replace(/_/g, " "),
-            thumb: info.thumburl || info.url,
-            full: info.url
-          };
-        })
-        .filter(Boolean);
+      const data = await fetch(url).then(r => r.json());
+      return Object.values(data.query?.pages || {})
+        .map(p => p.imageinfo?.[0])
+        .filter(info => info && info.mime?.startsWith("image/"))
+        .map(info => info.thumburl || info.url);
     }
 
-    async function buscarCommonsGeo(lat, lon, radius = 12000, limit = 18) {
+    async function commonsGeo(lat, lon, radius = 15000, limit = 10) {
       const url =
         `https://commons.wikimedia.org/w/api.php?action=query&list=geosearch` +
         `&gsnamespace=6&gscoord=${lat}|${lon}&gsradius=${radius}&gslimit=${limit}&format=json&origin=*`;
-      const res = await fetch(url).then(r => r.json());
-      const titulos = (res.query?.geosearch || []).map(item => item.title);
-      return obtenerInfoArchivos(titulos);
+      const geo = await fetch(url).then(r => r.json());
+      const titles = (geo.query?.geosearch || []).map(x => x.title);
+      if (!titles.length) return [];
+      const infoUrl =
+        `https://commons.wikimedia.org/w/api.php?action=query&titles=${titles.map(encodeURIComponent).join("|")}` +
+        `&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json&origin=*`;
+      const data = await fetch(infoUrl).then(r => r.json());
+      return Object.values(data.query?.pages || {})
+        .map(p => p.imageinfo?.[0])
+        .filter(info => info && info.mime?.startsWith("image/"))
+        .map(info => info.thumburl || info.url);
     }
 
-    async function cargarResumenWiki(nombre) {
+    async function openverse(term, limit = 6) {
       try {
-        const wikiSearch = await fetch(
-          `https://es.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(nombre)}&srlimit=1&format=json&origin=*`
-        ).then(r => r.json());
-        const hit = wikiSearch.query?.search?.[0];
-        if (!hit) return;
-        const summaryRes = await fetch(
-          `https://es.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title)}`
-        );
-        if (!summaryRes.ok) return;
-        const summary = await summaryRes.json();
-        placeTitle.textContent = summary.title || nombre;
-        placeDesc.textContent = summary.extract || "Lugar encontrado en el mapa.";
-        infoEl.style.display = "block";
-      } catch (_) {}
+        const res = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(term)}&page_size=${limit}`);
+        if (!res.ok) return [];
+        const data = await res.json();
+        return (data.results || []).map(r => r.thumbnail || r.url).filter(Boolean);
+      } catch (_) {
+        return [];
+      }
     }
 
-    async function cargarFotosMultiFuente(nombre, lat, lon, zonaRespaldo) {
-      ultimoLugar = { nombre, lat, lon };
-      fotosSection.textContent = `Fotos desglosadas — ${nombre}`;
-      galleryEl.innerHTML = `<p class="empty">Buscando fotos en fuentes gratuitas...</p>`;
-
-      const modo = sourceSelect.value;
-      const tokenMap = mapillaryInput.value.trim();
-      const fotosFinales = [];
-      const vistas = new Set();
-
-      const agregar = (lista, etiquetaDefecto, claseDefecto = "") => {
-        for (const f of lista || []) {
-          if (!f?.thumb || vistas.has(f.full)) continue;
-          vistas.add(f.full);
-          fotosFinales.push({
-            ...f,
-            etiqueta: f.etiqueta || etiquetaDefecto,
-            clase: f.clase || claseDefecto
-          });
-          if (fotosFinales.length >= 24) break;
+    async function fotosDeLugar(nombre, lat, lon, zona, respaldoZona) {
+      const urls = [];
+      const seen = new Set();
+      const add = list => {
+        for (const u of list || []) {
+          if (!u || seen.has(u)) continue;
+          seen.add(u);
+          urls.push(u);
+          if (urls.length >= 8) break;
         }
       };
 
-      try {
-        const [ovExact, ovZona, commonsExact, geoCerca, mapillary] = await Promise.all([
-          modo !== "commons" ? buscarOpenverse(`${nombre} Honduras`, 10) : Promise.resolve([]),
-          modo !== "commons" ? buscarOpenverse(zonaRespaldo, 8) : Promise.resolve([]),
-          buscarCommonsTexto(nombre, 14),
-          buscarCommonsGeo(lat, lon, 12000, 18),
-          buscarMapillaryGeo(lat, lon, tokenMap)
-        ]);
+      const [c1, ov1, g1] = await Promise.all([
+        commonsTexto(nombre, 8).catch(() => []),
+        openverse(`${nombre} ${zona}`, 6).catch(() => []),
+        commonsGeo(lat, lon, 15000, 8).catch(() => [])
+      ]);
+      add(c1);
+      add(ov1);
+      add(g1);
 
-        if (modo === "openverse") {
-          agregar(ovExact, "Openverse", "openverse");
-          agregar(ovZona, "Openverse (zona)", "openverse");
-          agregar(mapillary, "Mapillary", "geo");
-          agregar(commonsExact, "Wikimedia", "");
-          agregar(geoCerca, "Cerca en el mapa", "geo");
-        } else {
-          agregar(mapillary, "Mapillary", "geo");
-          agregar(ovExact, "Openverse", "openverse");
-          agregar(commonsExact, "Wikimedia", "");
-          agregar(geoCerca, "Cerca en el mapa", "geo");
-          agregar(ovZona, "Openverse (zona)", "openverse");
-        }
-
-        if (fotosFinales.length < 10) {
-          const [geoAmplio, zonaCommons, hnCommons] = await Promise.all([
-            buscarCommonsGeo(coordsZona.lat, coordsZona.lon, 25000, 18),
-            buscarCommonsTexto(zonaRespaldo, 14),
-            buscarCommonsTexto("Honduras", 10)
-          ]);
-          agregar(geoAmplio, `Cerca de ${zonaRespaldo}`, "geo");
-          agregar(zonaCommons, `Zona: ${zonaRespaldo}`, "zone");
-          agregar(hnCommons, "Respaldo: Honduras", "zone");
-        }
-
-        if (!fotosFinales.length) {
-          galleryEl.innerHTML = `<p class="empty">Sin fotos disponibles en este momento. Reintenta.</p>`;
-          return;
-        }
-
-        galleryEl.innerHTML = fotosFinales.map((f, i) => `
-          <a class="photo-card" href="${escapeHtml(f.full)}" target="_blank" rel="noopener">
-            <img src="${escapeHtml(f.thumb)}" alt="${escapeHtml(f.title)}" loading="lazy" />
-            <div class="photo-meta">
-              <span class="photo-badge ${f.clase}">${escapeHtml(f.etiqueta)}</span>
-              <span class="photo-title">${i + 1}. ${escapeHtml(f.title)}</span>
-              <span class="photo-sub">Tocar para abrir en tamaño completo</span>
-            </div>
-          </a>
-        `).join("");
-      } catch (_) {
-        galleryEl.innerHTML = `<p class="empty">Error al consultar las fuentes. Reintenta.</p>`;
-      }
+      if (urls.length < 4) add(respaldoZona);
+      return urls;
     }
 
-    async function cargarTurismoCercano(lat, lon, radio = 12000) {
-      placesEl.innerHTML = `<p class="empty">Buscando lugares turísticos por nombre...</p>`;
-      const query = `
-        [out:json][timeout:15];
-        (
-          nwr["tourism"~"attraction|museum|viewpoint|zoo|theme_park|artwork|camp_site"](around:${radio},${lat},${lon});
-          nwr["historic"~"monument|ruins|castle|archaeological_site"](around:${radio},${lat},${lon});
-          nwr["natural"~"waterfall|peak|beach|cave_entrance"](around:${radio},${lat},${lon});
-        );
-        out center 30;
-      `;
-
-      try {
-        const res = await fetch("https://overpass-api.de/api/interpreter", {
-          method: "POST",
-          body: query
-        });
-        const data = await res.json();
-        const elementos = (data.elements || [])
-          .map(el => {
-            const tags = el.tags || {};
-            const nombre = tags["name:es"] || tags.name;
-            const coords = el.center || { lat: el.lat, lon: el.lon };
-            if (!nombre || coords.lat == null || coords.lon == null) return null;
-            const tipo = tags.tourism || tags.historic || tags.natural || "lugar";
-            return { nombre, tipo, lat: coords.lat, lon: coords.lon };
-          })
-          .filter(Boolean);
-
-        const unicos = [];
-        const vistos = new Set();
-        for (const item of elementos) {
-          const key = item.nombre.toLowerCase();
-          if (!vistos.has(key)) {
-            vistos.add(key);
-            unicos.push(item);
-          }
-        }
-
-        if (!unicos.length) {
-          placesEl.innerHTML = `<p class="empty">No hay nombres turísticos etiquetados cerca en OpenStreetMap.</p>`;
-          return;
-        }
-
-        unicos.slice(0, 12).forEach(p => {
-          L.circleMarker([p.lat, p.lon], { radius: 6, color: "#22c55e", fillOpacity: 0.9 })
-            .bindPopup(`<strong>${escapeHtml(p.nombre)}</strong><br>${escapeHtml(p.tipo)}`)
-            .addTo(markersLayer);
-        });
-
-        placesEl.innerHTML = unicos.slice(0, 16).map(p => `
-          <article class="place-card" data-name="${escapeHtml(p.nombre)}" data-lat="${p.lat}" data-lon="${p.lon}">
-            <div class="place-name">${escapeHtml(p.nombre)}</div>
-            <div class="place-tag">${escapeHtml(p.tipo.replace(/_/g, " "))}</div>
-            <div class="place-actions">
-              <button class="btn-sm act-map">Mapa</button>
-              <button class="btn-sm primary act-photos">Fotos</button>
-            </div>
-          </article>
-        `).join("");
-      } catch (_) {
-        placesEl.innerHTML = `<p class="empty">Overpass tardó en responder; intenta buscar de nuevo.</p>`;
-      }
-    }
-
-    placesEl.addEventListener("click", async e => {
-      const btn = e.target.closest("button");
-      const card = e.target.closest(".place-card");
-      if (!btn || !card) return;
-
-      const nombre = card.dataset.name;
-      const lat = parseFloat(card.dataset.lat);
-      const lon = parseFloat(card.dataset.lon);
-
-      map.setView([lat, lon], 15);
-      L.popup().setLatLng([lat, lon]).setContent(`<strong>${escapeHtml(nombre)}</strong>`).openOn(map);
-
-      if (btn.classList.contains("act-map")) {
-        document.getElementById("map").scrollIntoView({ behavior: "smooth", block: "center" });
-      } else if (btn.classList.contains("act-photos")) {
-        statusEl.textContent = `Mostrando fotos de: ${nombre}`;
-        await Promise.all([
-          cargarResumenWiki(nombre),
-          cargarFotosMultiFuente(nombre, lat, lon, zonaActual)
-        ]);
-        fotosSection.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    });
-
-    sourceSelect.addEventListener("change", () => {
-      cargarFotosMultiFuente(ultimoLugar.nombre, ultimoLugar.lat, ultimoLugar.lon, zonaActual);
-    });
-
-    async function buscarLugar(query) {
+    async function buscar(query) {
       const q = (query ?? qInput.value).trim();
       if (!q) return;
       qInput.value = q;
-      zonaActual = q;
-      statusEl.textContent = `Buscando "${q}"...`;
-      infoEl.style.display = "none";
-      markersLayer.clearLayers();
+      feedEl.innerHTML = "";
+      msgEl.textContent = "Cargando lugares turísticos...";
 
-      try {
-        const geoRes = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
-          { headers: { "Accept-Language": "es" } }
+      const geoRes = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
+        { headers: { "Accept-Language": "es" } }
+      ).then(r => r.json());
+
+      if (!geoRes.length) {
+        msgEl.textContent = "No se encontró el lugar.";
+        return;
+      }
+
+      const lat = parseFloat(geoRes[0].lat);
+      const lon = parseFloat(geoRes[0].lon);
+
+      const overpassQuery = `
+        [out:json][timeout:15];
+        (
+          nwr["tourism"~"attraction|museum|viewpoint|zoo|theme_park|artwork|camp_site"](around:25000,${lat},${lon});
+          nwr["historic"~"monument|ruins|castle|archaeological_site"](around:25000,${lat},${lon});
+          nwr["natural"~"waterfall|peak|beach|cave_entrance"](around:25000,${lat},${lon});
         );
-        const geoData = await geoRes.json();
+        out center 25;
+      `;
 
-        if (!geoData.length) {
-          statusEl.textContent = `No se encontró "${q}".`;
-          placesEl.innerHTML = "";
-          galleryEl.innerHTML = "";
-          return;
+      let lugares = [];
+      try {
+        const ov = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: overpassQuery }).then(r => r.json());
+        const vistos = new Set();
+        for (const el of ov.elements || []) {
+          const tags = el.tags || {};
+          const nombre = tags["name:es"] || tags.name;
+          const c = el.center || { lat: el.lat, lon: el.lon };
+          if (!nombre || c.lat == null || c.lon == null) continue;
+          const k = nombre.toLowerCase();
+          if (vistos.has(k)) continue;
+          vistos.add(k);
+          lugares.push({ nombre, lat: c.lat, lon: c.lon });
+          if (lugares.length >= 10) break;
         }
+      } catch (_) {}
 
-        const lugar = geoData[0];
-        const lat = parseFloat(lugar.lat);
-        const lon = parseFloat(lugar.lon);
-        coordsZona = { lat, lon };
+      if (!lugares.length) lugares = [{ nombre: q, lat, lon }];
 
-        map.setView([lat, lon], 12);
-        L.marker([lat, lon]).addTo(markersLayer).bindPopup(escapeHtml(lugar.display_name)).openPopup();
+      const respaldoZona = [
+        ...(await commonsTexto(q, 8).catch(() => [])),
+        ...(await commonsGeo(lat, lon, 30000, 8).catch(() => []))
+      ];
 
-        await Promise.all([
-          cargarResumenWiki(q),
-          cargarFotosMultiFuente(q, lat, lon, q),
-          cargarTurismoCercano(lat, lon)
-        ]);
-        statusEl.textContent = `Listo: ${q}`;
-      } catch (_) {
-        statusEl.textContent = "Error al consultar el servicio.";
+      msgEl.textContent = "";
+
+      for (const l of lugares) {
+        const fotos = await fotosDeLugar(l.nombre, l.lat, l.lon, q, respaldoZona);
+        if (!fotos.length) continue;
+
+        const block = document.createElement("section");
+        block.className = "place-block";
+        block.innerHTML = `
+          <div class="place-title">${esc(l.nombre)}</div>
+          <div class="photos">
+            ${fotos.map(src => `<img src="${esc(src)}" alt="${esc(l.nombre)}" loading="lazy" />`).join("")}
+          </div>
+        `;
+        feedEl.appendChild(block);
       }
     }
 
-    document.getElementById("btn").addEventListener("click", () => buscarLugar());
-    qInput.addEventListener("keydown", e => { if (e.key === "Enter") buscarLugar(); });
-    document.querySelectorAll(".chip").forEach(btn => {
-      btn.addEventListener("click", () => buscarLugar(btn.dataset.q));
-    });
+    document.getElementById("btn").addEventListener("click", () => buscar());
+    qInput.addEventListener("keydown", e => { if (e.key === "Enter") buscar(); });
   </script>
 </body>
 </html>
