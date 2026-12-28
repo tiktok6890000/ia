@@ -3,22 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lugares Turísticos</title>
+  <title>Artículos, Precios y Fotos</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 820px; margin: 0 auto; }
-    .search { display: flex; gap: 8px; margin-bottom: 14px; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
     input {
-      flex: 1; padding: 12px; border-radius: 10px;
-      border: 1px solid #334155; background: #0b1220; color: #f8fafc; font-size: 1rem;
+      flex: 1; min-width: 140px; padding: 11px 12px; border-radius: 10px;
+      border: 1px solid #334155; background: #0b1220; color: #f8fafc; font-size: 0.95rem;
     }
     button {
-      padding: 12px 16px; border-radius: 10px; border: none;
+      padding: 11px 16px; border-radius: 10px; border: none;
       background: #38bdf8; color: #0b1220; font-weight: 700; cursor: pointer;
     }
-    .msg { color: #94a3b8; font-size: 0.9rem; margin-bottom: 16px; }
-    .place-block { margin-bottom: 26px; }
-    .place-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 10px; color: #f8fafc; }
+    .secondary { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
+    .panel {
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+      padding: 12px; margin-bottom: 14px; display: none;
+    }
+    .msg { color: #94a3b8; font-size: 0.88rem; margin-bottom: 14px; }
+    .item-block { margin-bottom: 26px; }
+    .item-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 4px; }
+    .item-price { font-size: 0.95rem; color: #22c55e; font-weight: 700; margin-bottom: 10px; }
     .photos { display: flex; flex-direction: column; gap: 10px; }
     .photos img {
       width: 100%; max-height: 360px; object-fit: cover;
@@ -27,17 +33,30 @@
   </style>
 </head>
 <body>
-  <div class="search">
-    <input id="q" type="text" placeholder="Buscar lugar o zona (ej: Olancho, Lago de Yojoa)..." autocomplete="off" />
+  <div class="row">
+    <input id="q" type="text" placeholder="Buscar artículo (ej: iPhone, Samsung)..." autocomplete="off" />
     <button id="btn">Buscar</button>
+    <button id="toggleSave" class="secondary" type="button">+ Precio</button>
   </div>
-  <div id="msg" class="msg">Escribe un lugar para ver solo nombres y fotos.</div>
+
+  <div id="panel" class="panel">
+    <div class="row">
+      <input id="pName" type="text" placeholder="Artículo (ej: iPhone 15)" />
+      <input id="pCity" type="text" placeholder="Ciudad (ej: San Pedro Sula)" />
+      <input id="pPrice" type="text" placeholder="Precio (ej: L 22,500)" />
+      <button id="savePrice" type="button">Guardar</button>
+    </div>
+  </div>
+
+  <div id="msg" class="msg">Busca un artículo o guarda precios de referencia en este dispositivo.</div>
   <div id="feed"></div>
 
   <script>
+    const KEY = "precios_ref_v1";
     const qInput = document.getElementById("q");
     const msgEl = document.getElementById("msg");
     const feedEl = document.getElementById("feed");
+    const panel = document.getElementById("panel");
 
     function esc(s = "") {
       return String(s).replace(/[&<>"']/g, m => ({
@@ -45,7 +64,17 @@
       }[m]));
     }
 
-    async function commonsTexto(term, limit = 8) {
+    function leerGuardados() {
+      try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (_) { return []; }
+    }
+
+    function guardarPrecio(nombre, ciudad, precio) {
+      const lista = leerGuardados();
+      lista.unshift({ nombre: nombre.trim(), ciudad: ciudad.trim(), precio: precio.trim() });
+      localStorage.setItem(KEY, JSON.stringify(lista.slice(0, 100)));
+    }
+
+    async function commonsFotos(term, limit = 6) {
       const url =
         `https://commons.wikimedia.org/w/api.php?action=query&generator=search` +
         `&gsrnamespace=6&gsrsearch=${encodeURIComponent(term)}&gsrlimit=${limit}` +
@@ -57,57 +86,13 @@
         .map(info => info.thumburl || info.url);
     }
 
-    async function commonsGeo(lat, lon, radius = 15000, limit = 10) {
-      const url =
-        `https://commons.wikimedia.org/w/api.php?action=query&list=geosearch` +
-        `&gsnamespace=6&gscoord=${lat}|${lon}&gsradius=${radius}&gslimit=${limit}&format=json&origin=*`;
-      const geo = await fetch(url).then(r => r.json());
-      const titles = (geo.query?.geosearch || []).map(x => x.title);
-      if (!titles.length) return [];
-      const infoUrl =
-        `https://commons.wikimedia.org/w/api.php?action=query&titles=${titles.map(encodeURIComponent).join("|")}` +
-        `&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json&origin=*`;
-      const data = await fetch(infoUrl).then(r => r.json());
-      return Object.values(data.query?.pages || {})
-        .map(p => p.imageinfo?.[0])
-        .filter(info => info && info.mime?.startsWith("image/"))
-        .map(info => info.thumburl || info.url);
-    }
-
-    async function openverse(term, limit = 6) {
+    async function openverseFotos(term, limit = 6) {
       try {
         const res = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(term)}&page_size=${limit}`);
         if (!res.ok) return [];
         const data = await res.json();
         return (data.results || []).map(r => r.thumbnail || r.url).filter(Boolean);
-      } catch (_) {
-        return [];
-      }
-    }
-
-    async function fotosDeLugar(nombre, lat, lon, zona, respaldoZona) {
-      const urls = [];
-      const seen = new Set();
-      const add = list => {
-        for (const u of list || []) {
-          if (!u || seen.has(u)) continue;
-          seen.add(u);
-          urls.push(u);
-          if (urls.length >= 8) break;
-        }
-      };
-
-      const [c1, ov1, g1] = await Promise.all([
-        commonsTexto(nombre, 8).catch(() => []),
-        openverse(`${nombre} ${zona}`, 6).catch(() => []),
-        commonsGeo(lat, lon, 15000, 8).catch(() => [])
-      ]);
-      add(c1);
-      add(ov1);
-      add(g1);
-
-      if (urls.length < 4) add(respaldoZona);
-      return urls;
+      } catch (_) { return []; }
     }
 
     async function buscar(query) {
@@ -115,72 +100,63 @@
       if (!q) return;
       qInput.value = q;
       feedEl.innerHTML = "";
-      msgEl.textContent = "Cargando lugares turísticos...";
+      msgEl.textContent = "Cargando...";
 
-      const geoRes = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
-        { headers: { "Accept-Language": "es" } }
-      ).then(r => r.json());
+      const ql = q.toLowerCase();
+      const matches = leerGuardados().filter(x =>
+        x.nombre.toLowerCase().includes(ql) || x.ciudad.toLowerCase().includes(ql)
+      );
 
-      if (!geoRes.length) {
-        msgEl.textContent = "No se encontró el lugar.";
-        return;
-      }
-
-      const lat = parseFloat(geoRes[0].lat);
-      const lon = parseFloat(geoRes[0].lon);
-
-      const overpassQuery = `
-        [out:json][timeout:15];
-        (
-          nwr["tourism"~"attraction|museum|viewpoint|zoo|theme_park|artwork|camp_site"](around:25000,${lat},${lon});
-          nwr["historic"~"monument|ruins|castle|archaeological_site"](around:25000,${lat},${lon});
-          nwr["natural"~"waterfall|peak|beach|cave_entrance"](around:25000,${lat},${lon});
-        );
-        out center 25;
-      `;
-
-      let lugares = [];
-      try {
-        const ov = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: overpassQuery }).then(r => r.json());
-        const vistos = new Set();
-        for (const el of ov.elements || []) {
-          const tags = el.tags || {};
-          const nombre = tags["name:es"] || tags.name;
-          const c = el.center || { lat: el.lat, lon: el.lon };
-          if (!nombre || c.lat == null || c.lon == null) continue;
-          const k = nombre.toLowerCase();
-          if (vistos.has(k)) continue;
-          vistos.add(k);
-          lugares.push({ nombre, lat: c.lat, lon: c.lon });
-          if (lugares.length >= 10) break;
-        }
-      } catch (_) {}
-
-      if (!lugares.length) lugares = [{ nombre: q, lat, lon }];
-
-      const respaldoZona = [
-        ...(await commonsTexto(q, 8).catch(() => [])),
-        ...(await commonsGeo(lat, lon, 30000, 8).catch(() => []))
-      ];
+      const bloques = matches.length
+        ? matches.slice(0, 8)
+        : [{ nombre: q, ciudad: "", precio: "" }];
 
       msgEl.textContent = "";
 
-      for (const l of lugares) {
-        const fotos = await fotosDeLugar(l.nombre, l.lat, l.lon, q, respaldoZona);
+      for (const b of bloques) {
+        const [ov, cm] = await Promise.all([
+          openverseFotos(b.nombre, 6),
+          commonsFotos(b.nombre, 6).catch(() => [])
+        ]);
+        const seen = new Set();
+        const fotos = [...ov, ...cm].filter(u => u && !seen.has(u) && seen.add(u));
         if (!fotos.length) continue;
 
-        const block = document.createElement("section");
-        block.className = "place-block";
-        block.innerHTML = `
-          <div class="place-title">${esc(l.nombre)}</div>
+        const priceLine = b.precio
+          ? `<div class="item-price">${esc(b.precio)}${b.ciudad ? ` · ${esc(b.ciudad)} (referencia)` : ""}</div>`
+          : "";
+
+        const sec = document.createElement("section");
+        sec.className = "item-block";
+        sec.innerHTML = `
+          <div class="item-title">${esc(b.nombre)}</div>
+          ${priceLine}
           <div class="photos">
-            ${fotos.map(src => `<img src="${esc(src)}" alt="${esc(l.nombre)}" loading="lazy" />`).join("")}
+            ${fotos.map(src => `<img src="${esc(src)}" alt="${esc(b.nombre)}" loading="lazy" />`).join("")}
           </div>
         `;
-        feedEl.appendChild(block);
+        feedEl.appendChild(sec);
       }
+
+      if (!feedEl.children.length) msgEl.textContent = "Sin fotos para ese artículo.";
     }
+
+    document.getElementById("toggleSave").addEventListener("click", () => {
+      panel.style.display = panel.style.display === "block" ? "none" : "block";
+    });
+
+    document.getElementById("savePrice").addEventListener("click", () => {
+      const n = document.getElementById("pName").value.trim();
+      const c = document.getElementById("pCity").value.trim();
+      const p = document.getElementById("pPrice").value.trim();
+      if (!n || !p) return;
+      guardarPrecio(n, c, p);
+      document.getElementById("pName").value = "";
+      document.getElementById("pCity").value = "";
+      document.getElementById("pPrice").value = "";
+      panel.style.display = "none";
+      buscar(n);
+    });
 
     document.getElementById("btn").addEventListener("click", () => buscar());
     qInput.addEventListener("keydown", e => { if (e.key === "Enter") buscar(); });
