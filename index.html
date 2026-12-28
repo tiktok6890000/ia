@@ -13,6 +13,8 @@
       --muted: #94a3b8;
       --accent: #38bdf8;
       --green: #22c55e;
+      --amber: #f59e0b;
+      --purple: #c084fc;
       --border: #334155;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
@@ -21,14 +23,16 @@
     h1 { font-size: 1.3rem; }
     .sub { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
     .search-bar { display: flex; gap: 8px; margin: 12px 0; }
-    input {
-      flex: 1; padding: 12px; border-radius: 10px;
-      border: 1px solid var(--border); background: #0b1220; color: var(--text); font-size: 0.95rem;
+    input, select {
+      padding: 11px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: #0b1220; color: var(--text); font-size: 0.92rem;
     }
+    input { flex: 1; }
     button {
-      padding: 12px 16px; border-radius: 10px; border: none;
+      padding: 11px 16px; border-radius: 10px; border: none;
       background: var(--accent); color: #0b1220; font-weight: 700; cursor: pointer;
     }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .chip {
       background: var(--card); color: var(--text); border: 1px solid var(--border);
@@ -57,33 +61,47 @@
     }
     .btn-sm.primary { background: var(--accent); color: #0b1220; border: none; font-weight: 700; }
 
-    /* Galería desglosada en lista vertical */
     .gallery { display: flex; flex-direction: column; gap: 12px; }
     .photo-card {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px;
       overflow: hidden; display: flex; flex-direction: column; text-decoration: none;
     }
     .photo-card img {
-      width: 100%; max-height: 320px; object-fit: cover;
+      width: 100%; max-height: 340px; object-fit: cover;
       display: block; background: #0b1220;
     }
-    .photo-meta {
-      padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;
+    .photo-meta { padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; }
+    .photo-badge {
+      align-self: flex-start; font-size: 0.72rem; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16); color: var(--accent);
     }
-    .photo-title { font-size: 0.9rem; font-weight: 600; color: var(--text); word-break: break-word; }
-    .photo-sub { font-size: 0.78rem; color: var(--accent); }
+    .photo-badge.openverse { background: rgba(192, 132, 252, 0.18); color: var(--purple); }
+    .photo-badge.geo { background: rgba(34, 197, 94, 0.16); color: var(--green); }
+    .photo-badge.zone { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+    .photo-title { font-size: 0.92rem; font-weight: 600; color: var(--text); word-break: break-word; }
+    .photo-sub { font-size: 0.78rem; color: var(--muted); }
     .empty { color: var(--muted); font-size: 0.88rem; }
   </style>
 </head>
 <body>
   <header>
     <h1>Explorador de Lugares y Fotos</h1>
-    <p class="sub">Creado por David Monje • Mapa libre + lugares turísticos + fotos desglosadas</p>
+    <p class="sub">Creado por David Monje • Mapa libre + Openverse + Wikimedia/Geo (gratis)</p>
   </header>
 
   <div class="search-bar">
     <input id="q" type="text" placeholder="Ej: Lago de Yojoa, Copán Ruinas, Roatán..." autocomplete="off" />
     <button id="btn">Buscar</button>
+  </div>
+
+  <div class="toolbar">
+    <select id="sourceSelect" aria-label="Fuente de fotos">
+      <option value="all">Fuente: Todas (Openverse + Commons + Geo)</option>
+      <option value="openverse">Fuente: Openverse primero</option>
+      <option value="commons">Fuente: Wikimedia + Geo</option>
+    </select>
+    <input id="mapillaryToken" type="password" placeholder="Token Mapillary (opcional)" style="max-width:210px;" />
   </div>
 
   <div class="chips">
@@ -111,6 +129,8 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const qInput = document.getElementById("q");
+    const sourceSelect = document.getElementById("sourceSelect");
+    const mapillaryInput = document.getElementById("mapillaryToken");
     const statusEl = document.getElementById("status");
     const placesEl = document.getElementById("places");
     const galleryEl = document.getElementById("gallery");
@@ -119,18 +139,113 @@
     const placeTitle = document.getElementById("placeTitle");
     const placeDesc = document.getElementById("placeDesc");
 
+    let zonaActual = "Lago de Yojoa";
+    let coordsZona = { lat: 14.86, lon: -87.98 };
+    let ultimoLugar = { nombre: "Lago de Yojoa", lat: 14.86, lon: -87.98 };
+
     const map = L.map("map").setView([14.86, -87.98], 7);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap"
     }).addTo(map);
-
     const markersLayer = L.layerGroup().addTo(map);
 
     function escapeHtml(str = "") {
       return String(str).replace(/[&<>"']/g, m => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
       }[m]));
+    }
+
+    async function buscarOpenverse(termino, limit = 12) {
+      try {
+        const url = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(termino)}&page_size=${limit}`;
+        const res = await fetch(url);
+        if (!res.ok) return [];
+        const data = await res.json();
+        return (data.results || [])
+          .filter(item => item.url && (item.thumbnail || item.url))
+          .map(item => ({
+            title: item.title || termino,
+            thumb: item.thumbnail || item.url,
+            full: item.url,
+            etiqueta: "Openverse",
+            clase: "openverse"
+          }));
+      } catch (_) {
+        return [];
+      }
+    }
+
+    async function buscarMapillaryGeo(lat, lon, token) {
+      if (!token) return [];
+      try {
+        const bbox = `${lon - 0.03},${lat - 0.03},${lon + 0.03},${lat + 0.03}`;
+        const url = `https://graph.mapillary.com/images?access_token=${encodeURIComponent(token)}&fields=id,thumb_1024_url&bbox=${bbox}&limit=8`;
+        const res = await fetch(url);
+        if (!res.ok) return [];
+        const data = await res.json();
+        return (data.data || [])
+          .filter(img => img.thumb_1024_url)
+          .map((img, i) => ({
+            title: `Vista de calle #${i + 1}`,
+            thumb: img.thumb_1024_url,
+            full: img.thumb_1024_url,
+            etiqueta: "Mapillary (calle)",
+            clase: "geo"
+          }));
+      } catch (_) {
+        return [];
+      }
+    }
+
+    async function obtenerInfoArchivos(titulos) {
+      if (!titulos.length) return [];
+      const titlesParam = titulos.slice(0, 25).map(t => encodeURIComponent(t)).join("|");
+      const url =
+        `https://commons.wikimedia.org/w/api.php?action=query&titles=${titlesParam}` +
+        `&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json&origin=*`;
+      const res = await fetch(url).then(r => r.json());
+      const pages = res.query?.pages ? Object.values(res.query.pages) : [];
+      return pages
+        .map(p => {
+          const info = p.imageinfo?.[0];
+          if (!info || !info.mime?.startsWith("image/")) return null;
+          return {
+            title: p.title.replace(/^File:/i, "").replace(/\.[^.]+$/, "").replace(/_/g, " "),
+            thumb: info.thumburl || info.url,
+            full: info.url
+          };
+        })
+        .filter(Boolean);
+    }
+
+    async function buscarCommonsTexto(termino, limit = 14) {
+      const url =
+        `https://commons.wikimedia.org/w/api.php?action=query&generator=search` +
+        `&gsrnamespace=6&gsrsearch=${encodeURIComponent(termino)}&gsrlimit=${limit}` +
+        `&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json&origin=*`;
+      const res = await fetch(url).then(r => r.json());
+      const pages = res.query?.pages ? Object.values(res.query.pages) : [];
+      return pages
+        .map(p => {
+          const info = p.imageinfo?.[0];
+          if (!info || !info.mime?.startsWith("image/")) return null;
+          return {
+            title: p.title.replace(/^File:/i, "").replace(/\.[^.]+$/, "").replace(/_/g, " "),
+            thumb: info.thumburl || info.url,
+            full: info.url
+          };
+        })
+        .filter(Boolean);
+    }
+
+    async function buscarCommonsGeo(lat, lon, radius = 12000, limit = 18) {
+      const url =
+        `https://commons.wikimedia.org/w/api.php?action=query&list=geosearch` +
+        `&gsnamespace=6&gscoord=${lat}|${lon}&gsradius=${radius}&gslimit=${limit}&format=json&origin=*`;
+      const res = await fetch(url).then(r => r.json());
+      const titulos = (res.query?.geosearch || []).map(item => item.title);
+      return obtenerInfoArchivos(titulos);
     }
 
     async function cargarResumenWiki(nombre) {
@@ -151,45 +266,80 @@
       } catch (_) {}
     }
 
-    async function cargarFotos(nombre) {
+    async function cargarFotosMultiFuente(nombre, lat, lon, zonaRespaldo) {
+      ultimoLugar = { nombre, lat, lon };
       fotosSection.textContent = `Fotos desglosadas — ${nombre}`;
-      galleryEl.innerHTML = `<p class="empty">Cargando fotos de "${escapeHtml(nombre)}"...</p>`;
+      galleryEl.innerHTML = `<p class="empty">Buscando fotos en fuentes gratuitas...</p>`;
+
+      const modo = sourceSelect.value;
+      const tokenMap = mapillaryInput.value.trim();
+      const fotosFinales = [];
+      const vistas = new Set();
+
+      const agregar = (lista, etiquetaDefecto, claseDefecto = "") => {
+        for (const f of lista || []) {
+          if (!f?.thumb || vistas.has(f.full)) continue;
+          vistas.add(f.full);
+          fotosFinales.push({
+            ...f,
+            etiqueta: f.etiqueta || etiquetaDefecto,
+            clase: f.clase || claseDefecto
+          });
+          if (fotosFinales.length >= 24) break;
+        }
+      };
+
       try {
-        const commonsUrl =
-          `https://commons.wikimedia.org/w/api.php?action=query&generator=search` +
-          `&gsrnamespace=6&gsrsearch=${encodeURIComponent(nombre)}&gsrlimit=20` +
-          `&prop=imageinfo&iiprop=url|mime&iiurlwidth=900&format=json&origin=*`;
-        const imgRes = await fetch(commonsUrl).then(r => r.json());
-        const pages = imgRes.query?.pages ? Object.values(imgRes.query.pages) : [];
+        const [ovExact, ovZona, commonsExact, geoCerca, mapillary] = await Promise.all([
+          modo !== "commons" ? buscarOpenverse(`${nombre} Honduras`, 10) : Promise.resolve([]),
+          modo !== "commons" ? buscarOpenverse(zonaRespaldo, 8) : Promise.resolve([]),
+          buscarCommonsTexto(nombre, 14),
+          buscarCommonsGeo(lat, lon, 12000, 18),
+          buscarMapillaryGeo(lat, lon, tokenMap)
+        ]);
 
-        const fotos = pages
-          .map(p => {
-            const info = p.imageinfo?.[0];
-            if (!info || !info.mime?.startsWith("image/")) return null;
-            return {
-              title: p.title.replace(/^File:/i, "").replace(/\.[^.]+$/, "").replace(/_/g, " "),
-              thumb: info.thumburl || info.url,
-              full: info.url
-            };
-          })
-          .filter(Boolean);
+        if (modo === "openverse") {
+          agregar(ovExact, "Openverse", "openverse");
+          agregar(ovZona, "Openverse (zona)", "openverse");
+          agregar(mapillary, "Mapillary", "geo");
+          agregar(commonsExact, "Wikimedia", "");
+          agregar(geoCerca, "Cerca en el mapa", "geo");
+        } else {
+          agregar(mapillary, "Mapillary", "geo");
+          agregar(ovExact, "Openverse", "openverse");
+          agregar(commonsExact, "Wikimedia", "");
+          agregar(geoCerca, "Cerca en el mapa", "geo");
+          agregar(ovZona, "Openverse (zona)", "openverse");
+        }
 
-        if (!fotos.length) {
-          galleryEl.innerHTML = `<p class="empty">Sin fotos públicas en Commons para "${escapeHtml(nombre)}".</p>`;
+        if (fotosFinales.length < 10) {
+          const [geoAmplio, zonaCommons, hnCommons] = await Promise.all([
+            buscarCommonsGeo(coordsZona.lat, coordsZona.lon, 25000, 18),
+            buscarCommonsTexto(zonaRespaldo, 14),
+            buscarCommonsTexto("Honduras", 10)
+          ]);
+          agregar(geoAmplio, `Cerca de ${zonaRespaldo}`, "geo");
+          agregar(zonaCommons, `Zona: ${zonaRespaldo}`, "zone");
+          agregar(hnCommons, "Respaldo: Honduras", "zone");
+        }
+
+        if (!fotosFinales.length) {
+          galleryEl.innerHTML = `<p class="empty">Sin fotos disponibles en este momento. Reintenta.</p>`;
           return;
         }
 
-        galleryEl.innerHTML = fotos.map((f, i) => `
+        galleryEl.innerHTML = fotosFinales.map((f, i) => `
           <a class="photo-card" href="${escapeHtml(f.full)}" target="_blank" rel="noopener">
             <img src="${escapeHtml(f.thumb)}" alt="${escapeHtml(f.title)}" loading="lazy" />
             <div class="photo-meta">
+              <span class="photo-badge ${f.clase}">${escapeHtml(f.etiqueta)}</span>
               <span class="photo-title">${i + 1}. ${escapeHtml(f.title)}</span>
               <span class="photo-sub">Tocar para abrir en tamaño completo</span>
             </div>
           </a>
         `).join("");
       } catch (_) {
-        galleryEl.innerHTML = `<p class="empty">No se pudieron cargar las fotos en este momento.</p>`;
+        galleryEl.innerHTML = `<p class="empty">Error al consultar las fuentes. Reintenta.</p>`;
       }
     }
 
@@ -244,12 +394,12 @@
         });
 
         placesEl.innerHTML = unicos.slice(0, 16).map(p => `
-          <article class="place-card">
+          <article class="place-card" data-name="${escapeHtml(p.nombre)}" data-lat="${p.lat}" data-lon="${p.lon}">
             <div class="place-name">${escapeHtml(p.nombre)}</div>
             <div class="place-tag">${escapeHtml(p.tipo.replace(/_/g, " "))}</div>
             <div class="place-actions">
-              <button class="btn-sm" onclick="enfocarLugar(${p.lat}, ${p.lon}, '${escapeHtml(p.nombre).replace(/'/g, "\\'")}')">Mapa</button>
-              <button class="btn-sm primary" onclick="verFotosLugar('${escapeHtml(p.nombre).replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})">Fotos</button>
+              <button class="btn-sm act-map">Mapa</button>
+              <button class="btn-sm primary act-photos">Fotos</button>
             </div>
           </article>
         `).join("");
@@ -258,24 +408,39 @@
       }
     }
 
-    window.enfocarLugar = function(lat, lon, nombre) {
-      map.setView([lat, lon], 15);
-      L.popup().setLatLng([lat, lon]).setContent(`<strong>${escapeHtml(nombre)}</strong>`).openOn(map);
-      document.getElementById("map").scrollIntoView({ behavior: "smooth", block: "center" });
-    };
+    placesEl.addEventListener("click", async e => {
+      const btn = e.target.closest("button");
+      const card = e.target.closest(".place-card");
+      if (!btn || !card) return;
 
-    window.verFotosLugar = async function(nombre, lat, lon) {
+      const nombre = card.dataset.name;
+      const lat = parseFloat(card.dataset.lat);
+      const lon = parseFloat(card.dataset.lon);
+
       map.setView([lat, lon], 15);
       L.popup().setLatLng([lat, lon]).setContent(`<strong>${escapeHtml(nombre)}</strong>`).openOn(map);
-      statusEl.textContent = `Mostrando fotos de: ${nombre}`;
-      await Promise.all([cargarResumenWiki(nombre), cargarFotos(nombre)]);
-      fotosSection.scrollIntoView({ behavior: "smooth", block: "start" });
-    };
+
+      if (btn.classList.contains("act-map")) {
+        document.getElementById("map").scrollIntoView({ behavior: "smooth", block: "center" });
+      } else if (btn.classList.contains("act-photos")) {
+        statusEl.textContent = `Mostrando fotos de: ${nombre}`;
+        await Promise.all([
+          cargarResumenWiki(nombre),
+          cargarFotosMultiFuente(nombre, lat, lon, zonaActual)
+        ]);
+        fotosSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+
+    sourceSelect.addEventListener("change", () => {
+      cargarFotosMultiFuente(ultimoLugar.nombre, ultimoLugar.lat, ultimoLugar.lon, zonaActual);
+    });
 
     async function buscarLugar(query) {
       const q = (query ?? qInput.value).trim();
       if (!q) return;
       qInput.value = q;
+      zonaActual = q;
       statusEl.textContent = `Buscando "${q}"...`;
       infoEl.style.display = "none";
       markersLayer.clearLayers();
@@ -297,13 +462,14 @@
         const lugar = geoData[0];
         const lat = parseFloat(lugar.lat);
         const lon = parseFloat(lugar.lon);
+        coordsZona = { lat, lon };
 
         map.setView([lat, lon], 12);
         L.marker([lat, lon]).addTo(markersLayer).bindPopup(escapeHtml(lugar.display_name)).openPopup();
 
         await Promise.all([
           cargarResumenWiki(q),
-          cargarFotos(q),
+          cargarFotosMultiFuente(q, lat, lon, q),
           cargarTurismoCercano(lat, lon)
         ]);
         statusEl.textContent = `Listo: ${q}`;
