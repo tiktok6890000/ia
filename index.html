@@ -36,50 +36,59 @@
     }
     #status { color: var(--muted); font-size: 0.85rem; margin-bottom: 10px; }
     #map { height: 260px; width: 100%; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 14px; z-index: 1; }
-    .section-title { font-size: 1rem; font-weight: 700; margin: 14px 0 8px; color: var(--accent); }
+    .section-title { font-size: 1rem; font-weight: 700; margin: 16px 0 8px; color: var(--accent); }
     .info-box {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px;
       padding: 12px; margin-bottom: 14px; display: none;
     }
     .info-box h2 { font-size: 1.05rem; margin-bottom: 6px; }
     .info-box p { font-size: 0.88rem; color: #cbd5e1; line-height: 1.4; }
-    .places-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .places-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 14px; }
     .place-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      padding: 10px; display: flex; flex-direction: column; gap: 6px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
     }
-    .place-name { font-weight: 700; font-size: 0.92rem; }
-    .place-tag { font-size: 0.76rem; color: var(--green); text-transform: capitalize; }
-    .place-actions { display: flex; gap: 6px; margin-top: auto; }
+    .place-name { font-weight: 700; font-size: 1rem; }
+    .place-tag { font-size: 0.8rem; color: var(--green); text-transform: capitalize; }
+    .place-actions { display: flex; gap: 8px; }
     .btn-sm {
-      flex: 1; padding: 7px 8px; border-radius: 8px; font-size: 0.78rem;
+      flex: 1; padding: 9px 10px; border-radius: 8px; font-size: 0.85rem;
       border: 1px solid var(--border); background: #0b1220; color: var(--text); cursor: pointer;
     }
     .btn-sm.primary { background: var(--accent); color: #0b1220; border: none; font-weight: 700; }
-    .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+
+    /* Galería desglosada en lista vertical */
+    .gallery { display: flex; flex-direction: column; gap: 12px; }
     .photo-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
       overflow: hidden; display: flex; flex-direction: column; text-decoration: none;
     }
-    .photo-card img { width: 100%; height: 130px; object-fit: cover; display: block; background: #0b1220; }
-    .photo-card span { padding: 6px 8px; font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .photo-card img {
+      width: 100%; max-height: 320px; object-fit: cover;
+      display: block; background: #0b1220;
+    }
+    .photo-meta {
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .photo-title { font-size: 0.9rem; font-weight: 600; color: var(--text); word-break: break-word; }
+    .photo-sub { font-size: 0.78rem; color: var(--accent); }
     .empty { color: var(--muted); font-size: 0.88rem; }
   </style>
 </head>
 <body>
   <header>
     <h1>Explorador de Lugares y Fotos</h1>
-    <p class="sub">Creado por David Monje • Mapa libre + lugares turísticos + fotos reales</p>
+    <p class="sub">Creado por David Monje • Mapa libre + lugares turísticos + fotos desglosadas</p>
   </header>
 
   <div class="search-bar">
-    <input id="q" type="text" placeholder="Ej: Tegucigalpa, Lago de Yojoa, Copán Ruinas..." autocomplete="off" />
+    <input id="q" type="text" placeholder="Ej: Lago de Yojoa, Copán Ruinas, Roatán..." autocomplete="off" />
     <button id="btn">Buscar</button>
   </div>
 
   <div class="chips">
-    <button class="chip" data-q="Tegucigalpa">Tegucigalpa</button>
     <button class="chip" data-q="Lago de Yojoa">Lago de Yojoa</button>
+    <button class="chip" data-q="Tegucigalpa">Tegucigalpa</button>
     <button class="chip" data-q="Copán Ruinas">Copán Ruinas</button>
     <button class="chip" data-q="Roatán">Roatán</button>
     <button class="chip" data-q="Tela">Tela</button>
@@ -96,7 +105,7 @@
   <div class="section-title">Lugares turísticos por nombre</div>
   <div id="places" class="places-grid"><p class="empty">Busca una zona para ver atractivos cercanos.</p></div>
 
-  <div class="section-title">Fotos de la zona</div>
+  <div id="fotosSection" class="section-title">Fotos desglosadas</div>
   <div id="gallery" class="gallery"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -105,6 +114,7 @@
     const statusEl = document.getElementById("status");
     const placesEl = document.getElementById("places");
     const galleryEl = document.getElementById("gallery");
+    const fotosSection = document.getElementById("fotosSection");
     const infoEl = document.getElementById("info");
     const placeTitle = document.getElementById("placeTitle");
     const placeDesc = document.getElementById("placeDesc");
@@ -142,12 +152,13 @@
     }
 
     async function cargarFotos(nombre) {
+      fotosSection.textContent = `Fotos desglosadas — ${nombre}`;
       galleryEl.innerHTML = `<p class="empty">Cargando fotos de "${escapeHtml(nombre)}"...</p>`;
       try {
         const commonsUrl =
           `https://commons.wikimedia.org/w/api.php?action=query&generator=search` +
-          `&gsrnamespace=6&gsrsearch=${encodeURIComponent(nombre)}&gsrlimit=9` +
-          `&prop=imageinfo&iiprop=url|mime&iiurlwidth=500&format=json&origin=*`;
+          `&gsrnamespace=6&gsrsearch=${encodeURIComponent(nombre)}&gsrlimit=20` +
+          `&prop=imageinfo&iiprop=url|mime&iiurlwidth=900&format=json&origin=*`;
         const imgRes = await fetch(commonsUrl).then(r => r.json());
         const pages = imgRes.query?.pages ? Object.values(imgRes.query.pages) : [];
 
@@ -156,7 +167,7 @@
             const info = p.imageinfo?.[0];
             if (!info || !info.mime?.startsWith("image/")) return null;
             return {
-              title: p.title.replace(/^File:/i, ""),
+              title: p.title.replace(/^File:/i, "").replace(/\.[^.]+$/, "").replace(/_/g, " "),
               thumb: info.thumburl || info.url,
               full: info.url
             };
@@ -167,10 +178,14 @@
           galleryEl.innerHTML = `<p class="empty">Sin fotos públicas en Commons para "${escapeHtml(nombre)}".</p>`;
           return;
         }
-        galleryEl.innerHTML = fotos.map(f => `
+
+        galleryEl.innerHTML = fotos.map((f, i) => `
           <a class="photo-card" href="${escapeHtml(f.full)}" target="_blank" rel="noopener">
             <img src="${escapeHtml(f.thumb)}" alt="${escapeHtml(f.title)}" loading="lazy" />
-            <span>${escapeHtml(f.title)}</span>
+            <div class="photo-meta">
+              <span class="photo-title">${i + 1}. ${escapeHtml(f.title)}</span>
+              <span class="photo-sub">Tocar para abrir en tamaño completo</span>
+            </div>
           </a>
         `).join("");
       } catch (_) {
@@ -207,7 +222,6 @@
           })
           .filter(Boolean);
 
-        // Quitar duplicados por nombre
         const unicos = [];
         const vistos = new Set();
         for (const item of elementos) {
@@ -247,13 +261,15 @@
     window.enfocarLugar = function(lat, lon, nombre) {
       map.setView([lat, lon], 15);
       L.popup().setLatLng([lat, lon]).setContent(`<strong>${escapeHtml(nombre)}</strong>`).openOn(map);
+      document.getElementById("map").scrollIntoView({ behavior: "smooth", block: "center" });
     };
 
-    window.verFotosLugar = function(nombre, lat, lon) {
-      enfocarLugar(lat, lon, nombre);
-      cargarResumenWiki(nombre);
-      cargarFotos(nombre);
+    window.verFotosLugar = async function(nombre, lat, lon) {
+      map.setView([lat, lon], 15);
+      L.popup().setLatLng([lat, lon]).setContent(`<strong>${escapeHtml(nombre)}</strong>`).openOn(map);
       statusEl.textContent = `Mostrando fotos de: ${nombre}`;
+      await Promise.all([cargarResumenWiki(nombre), cargarFotos(nombre)]);
+      fotosSection.scrollIntoView({ behavior: "smooth", block: "start" });
     };
 
     async function buscarLugar(query) {
