@@ -12,10 +12,11 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --green: #22c55e;
       --border: #334155;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 14px; max-width: 900px; margin: 0 auto; }
+    body { background: var(--bg); color: var(--text); padding: 14px; max-width: 920px; margin: 0 auto; }
     header { margin-bottom: 12px; }
     h1 { font-size: 1.3rem; }
     .sub { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
@@ -35,16 +36,30 @@
     }
     #status { color: var(--muted); font-size: 0.85rem; margin-bottom: 10px; }
     #map { height: 260px; width: 100%; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 14px; z-index: 1; }
+    .section-title { font-size: 1rem; font-weight: 700; margin: 14px 0 8px; color: var(--accent); }
     .info-box {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px;
       padding: 12px; margin-bottom: 14px; display: none;
     }
     .info-box h2 { font-size: 1.05rem; margin-bottom: 6px; }
     .info-box p { font-size: 0.88rem; color: #cbd5e1; line-height: 1.4; }
+    .places-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .place-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .place-name { font-weight: 700; font-size: 0.92rem; }
+    .place-tag { font-size: 0.76rem; color: var(--green); text-transform: capitalize; }
+    .place-actions { display: flex; gap: 6px; margin-top: auto; }
+    .btn-sm {
+      flex: 1; padding: 7px 8px; border-radius: 8px; font-size: 0.78rem;
+      border: 1px solid var(--border); background: #0b1220; color: var(--text); cursor: pointer;
+    }
+    .btn-sm.primary { background: var(--accent); color: #0b1220; border: none; font-weight: 700; }
     .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
     .photo-card {
       background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      overflow: hidden; display: flex; flex-direction: column;
+      overflow: hidden; display: flex; flex-direction: column; text-decoration: none;
     }
     .photo-card img { width: 100%; height: 130px; object-fit: cover; display: block; background: #0b1220; }
     .photo-card span { padding: 6px 8px; font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -54,20 +69,20 @@
 <body>
   <header>
     <h1>Explorador de Lugares y Fotos</h1>
-    <p class="sub">Creado por David Monje • Mapa libre + fotos reales (sin API key)</p>
+    <p class="sub">Creado por David Monje • Mapa libre + lugares turísticos + fotos reales</p>
   </header>
 
   <div class="search-bar">
-    <input id="q" type="text" placeholder="Ej: Lago de Yojoa, Roatán, Copán Ruinas..." autocomplete="off" />
+    <input id="q" type="text" placeholder="Ej: Tegucigalpa, Lago de Yojoa, Copán Ruinas..." autocomplete="off" />
     <button id="btn">Buscar</button>
   </div>
 
   <div class="chips">
+    <button class="chip" data-q="Tegucigalpa">Tegucigalpa</button>
     <button class="chip" data-q="Lago de Yojoa">Lago de Yojoa</button>
     <button class="chip" data-q="Copán Ruinas">Copán Ruinas</button>
     <button class="chip" data-q="Roatán">Roatán</button>
-    <button class="chip" data-q="San Pedro Sula">San Pedro Sula</button>
-    <button class="chip" data-q="Tegucigalpa">Tegucigalpa</button>
+    <button class="chip" data-q="Tela">Tela</button>
   </div>
 
   <div id="status">Listo para buscar cualquier lugar.</div>
@@ -78,78 +93,60 @@
     <p id="placeDesc"></p>
   </div>
 
+  <div class="section-title">Lugares turísticos por nombre</div>
+  <div id="places" class="places-grid"><p class="empty">Busca una zona para ver atractivos cercanos.</p></div>
+
+  <div class="section-title">Fotos de la zona</div>
   <div id="gallery" class="gallery"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const qInput = document.getElementById("q");
     const statusEl = document.getElementById("status");
+    const placesEl = document.getElementById("places");
     const galleryEl = document.getElementById("gallery");
     const infoEl = document.getElementById("info");
     const placeTitle = document.getElementById("placeTitle");
     const placeDesc = document.getElementById("placeDesc");
 
-    // Mapa inicial centrado en Honduras
     const map = L.map("map").setView([14.86, -87.98], 7);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap"
     }).addTo(map);
-    let marker = null;
 
-    async function buscarLugar(query) {
-      const q = (query ?? qInput.value).trim();
-      if (!q) return;
-      qInput.value = q;
-      statusEl.textContent = `Buscando "${q}"...`;
-      galleryEl.innerHTML = "";
-      infoEl.style.display = "none";
+    const markersLayer = L.layerGroup().addTo(map);
 
+    function escapeHtml(str = "") {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+      }[m]));
+    }
+
+    async function cargarResumenWiki(nombre) {
       try {
-        // 1. Buscar coordenadas en OpenStreetMap (Nominatim)
-        const geoRes = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
-          { headers: { "Accept-Language": "es" } }
+        const wikiSearch = await fetch(
+          `https://es.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(nombre)}&srlimit=1&format=json&origin=*`
+        ).then(r => r.json());
+        const hit = wikiSearch.query?.search?.[0];
+        if (!hit) return;
+        const summaryRes = await fetch(
+          `https://es.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title)}`
         );
-        const geoData = await geoRes.json();
+        if (!summaryRes.ok) return;
+        const summary = await summaryRes.json();
+        placeTitle.textContent = summary.title || nombre;
+        placeDesc.textContent = summary.extract || "Lugar encontrado en el mapa.";
+        infoEl.style.display = "block";
+      } catch (_) {}
+    }
 
-        if (!geoData.length) {
-          statusEl.textContent = `No se encontró "${q}". Prueba con el nombre de la ciudad o país.`;
-          return;
-        }
-
-        const lugar = geoData[0];
-        const lat = parseFloat(lugar.lat);
-        const lon = parseFloat(lugar.lon);
-
-        map.setView([lat, lon], 12);
-        if (marker) map.removeLayer(marker);
-        marker = L.marker([lat, lon]).addTo(map).bindPopup(lugar.display_name).openPopup();
-
-        // 2. Buscar resumen en Wikipedia (español)
-        let tituloWiki = q;
-        try {
-          const wikiSearch = await fetch(
-            `https://es.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=1&format=json&origin=*`
-          ).then(r => r.json());
-          if (wikiSearch.query?.search?.[0]) {
-            tituloWiki = wikiSearch.query.search[0].title;
-            const summaryRes = await fetch(
-              `https://es.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(tituloWiki)}`
-            );
-            if (summaryRes.ok) {
-              const summary = await summaryRes.json();
-              placeTitle.textContent = summary.title || q;
-              placeDesc.textContent = summary.extract || "Lugar encontrado en el mapa.";
-              infoEl.style.display = "block";
-            }
-          }
-        } catch (_) {}
-
-        // 3. Buscar fotos reales en Wikimedia Commons
+    async function cargarFotos(nombre) {
+      galleryEl.innerHTML = `<p class="empty">Cargando fotos de "${escapeHtml(nombre)}"...</p>`;
+      try {
         const commonsUrl =
           `https://commons.wikimedia.org/w/api.php?action=query&generator=search` +
-          `&gsrnamespace=6&gsrsearch=${encodeURIComponent(q)}&gsrlimit=9` +
+          `&gsrnamespace=6&gsrsearch=${encodeURIComponent(nombre)}&gsrlimit=9` +
           `&prop=imageinfo&iiprop=url|mime&iiurlwidth=500&format=json&origin=*`;
         const imgRes = await fetch(commonsUrl).then(r => r.json());
         const pages = imgRes.query?.pages ? Object.values(imgRes.query.pages) : [];
@@ -166,20 +163,136 @@
           })
           .filter(Boolean);
 
-        if (fotos.length) {
-          galleryEl.innerHTML = fotos.map(f => `
-            <a class="photo-card" href="${f.full}" target="_blank" rel="noopener">
-              <img src="${f.thumb}" alt="${f.title}" loading="lazy" />
-              <span>${f.title}</span>
-            </a>
-          `).join("");
-          statusEl.textContent = `Encontrado: ${fotos.length} fotos de "${q}".`;
-        } else {
-          galleryEl.innerHTML = `<p class="empty">Ubicación marcada en el mapa, pero no hay fotos públicas de "${q}" en Wikimedia Commons.</p>`;
-          statusEl.textContent = `Ubicación encontrada en el mapa (sin fotos públicas).`;
+        if (!fotos.length) {
+          galleryEl.innerHTML = `<p class="empty">Sin fotos públicas en Commons para "${escapeHtml(nombre)}".</p>`;
+          return;
         }
-      } catch (err) {
-        statusEl.textContent = "Error al consultar el servicio. Intenta de nuevo en unos segundos.";
+        galleryEl.innerHTML = fotos.map(f => `
+          <a class="photo-card" href="${escapeHtml(f.full)}" target="_blank" rel="noopener">
+            <img src="${escapeHtml(f.thumb)}" alt="${escapeHtml(f.title)}" loading="lazy" />
+            <span>${escapeHtml(f.title)}</span>
+          </a>
+        `).join("");
+      } catch (_) {
+        galleryEl.innerHTML = `<p class="empty">No se pudieron cargar las fotos en este momento.</p>`;
+      }
+    }
+
+    async function cargarTurismoCercano(lat, lon, radio = 12000) {
+      placesEl.innerHTML = `<p class="empty">Buscando lugares turísticos por nombre...</p>`;
+      const query = `
+        [out:json][timeout:15];
+        (
+          nwr["tourism"~"attraction|museum|viewpoint|zoo|theme_park|artwork|camp_site"](around:${radio},${lat},${lon});
+          nwr["historic"~"monument|ruins|castle|archaeological_site"](around:${radio},${lat},${lon});
+          nwr["natural"~"waterfall|peak|beach|cave_entrance"](around:${radio},${lat},${lon});
+        );
+        out center 30;
+      `;
+
+      try {
+        const res = await fetch("https://overpass-api.de/api/interpreter", {
+          method: "POST",
+          body: query
+        });
+        const data = await res.json();
+        const elementos = (data.elements || [])
+          .map(el => {
+            const tags = el.tags || {};
+            const nombre = tags["name:es"] || tags.name;
+            const coords = el.center || { lat: el.lat, lon: el.lon };
+            if (!nombre || coords.lat == null || coords.lon == null) return null;
+            const tipo = tags.tourism || tags.historic || tags.natural || "lugar";
+            return { nombre, tipo, lat: coords.lat, lon: coords.lon };
+          })
+          .filter(Boolean);
+
+        // Quitar duplicados por nombre
+        const unicos = [];
+        const vistos = new Set();
+        for (const item of elementos) {
+          const key = item.nombre.toLowerCase();
+          if (!vistos.has(key)) {
+            vistos.add(key);
+            unicos.push(item);
+          }
+        }
+
+        if (!unicos.length) {
+          placesEl.innerHTML = `<p class="empty">No hay nombres turísticos etiquetados cerca en OpenStreetMap.</p>`;
+          return;
+        }
+
+        unicos.slice(0, 12).forEach(p => {
+          L.circleMarker([p.lat, p.lon], { radius: 6, color: "#22c55e", fillOpacity: 0.9 })
+            .bindPopup(`<strong>${escapeHtml(p.nombre)}</strong><br>${escapeHtml(p.tipo)}`)
+            .addTo(markersLayer);
+        });
+
+        placesEl.innerHTML = unicos.slice(0, 16).map(p => `
+          <article class="place-card">
+            <div class="place-name">${escapeHtml(p.nombre)}</div>
+            <div class="place-tag">${escapeHtml(p.tipo.replace(/_/g, " "))}</div>
+            <div class="place-actions">
+              <button class="btn-sm" onclick="enfocarLugar(${p.lat}, ${p.lon}, '${escapeHtml(p.nombre).replace(/'/g, "\\'")}')">Mapa</button>
+              <button class="btn-sm primary" onclick="verFotosLugar('${escapeHtml(p.nombre).replace(/'/g, "\\'")}', ${p.lat}, ${p.lon})">Fotos</button>
+            </div>
+          </article>
+        `).join("");
+      } catch (_) {
+        placesEl.innerHTML = `<p class="empty">Overpass tardó en responder; intenta buscar de nuevo.</p>`;
+      }
+    }
+
+    window.enfocarLugar = function(lat, lon, nombre) {
+      map.setView([lat, lon], 15);
+      L.popup().setLatLng([lat, lon]).setContent(`<strong>${escapeHtml(nombre)}</strong>`).openOn(map);
+    };
+
+    window.verFotosLugar = function(nombre, lat, lon) {
+      enfocarLugar(lat, lon, nombre);
+      cargarResumenWiki(nombre);
+      cargarFotos(nombre);
+      statusEl.textContent = `Mostrando fotos de: ${nombre}`;
+    };
+
+    async function buscarLugar(query) {
+      const q = (query ?? qInput.value).trim();
+      if (!q) return;
+      qInput.value = q;
+      statusEl.textContent = `Buscando "${q}"...`;
+      infoEl.style.display = "none";
+      markersLayer.clearLayers();
+
+      try {
+        const geoRes = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
+          { headers: { "Accept-Language": "es" } }
+        );
+        const geoData = await geoRes.json();
+
+        if (!geoData.length) {
+          statusEl.textContent = `No se encontró "${q}".`;
+          placesEl.innerHTML = "";
+          galleryEl.innerHTML = "";
+          return;
+        }
+
+        const lugar = geoData[0];
+        const lat = parseFloat(lugar.lat);
+        const lon = parseFloat(lugar.lon);
+
+        map.setView([lat, lon], 12);
+        L.marker([lat, lon]).addTo(markersLayer).bindPopup(escapeHtml(lugar.display_name)).openPopup();
+
+        await Promise.all([
+          cargarResumenWiki(q),
+          cargarFotos(q),
+          cargarTurismoCercano(lat, lon)
+        ]);
+        statusEl.textContent = `Listo: ${q}`;
+      } catch (_) {
+        statusEl.textContent = "Error al consultar el servicio.";
       }
     }
 
