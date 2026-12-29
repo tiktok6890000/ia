@@ -3,312 +3,60 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Catálogo de Precios por Tienda y Sucursal</title>
+  <title>Test Lectura por Tienda</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 860px; margin: 0 auto; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 820px; margin: 0 auto; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-    input {
-      flex: 1; min-width: 140px; padding: 11px 12px; border-radius: 10px;
-      border: 1px solid #334155; background: #0b1220; color: #f8fafc; font-size: 0.95rem;
-    }
-    button, .btn-file {
-      padding: 11px 15px; border-radius: 10px; border: none;
-      background: #38bdf8; color: #0b1220; font-weight: 700; cursor: pointer; font-size: 0.9rem;
-    }
-    button:hover, .btn-file:hover { filter: brightness(1.06); }
-    .secondary { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
-    .danger { background: #3f1d24; color: #fecdd3; border: 1px solid #9f1239; padding: 6px 10px; font-size: 0.8rem; }
-    .panel {
-      background: #1e293b; border: 1px solid #334155; border-radius: 12px;
-      padding: 12px; margin-bottom: 14px; display: none;
-    }
-    .msg { color: #94a3b8; font-size: 0.88rem; margin-bottom: 12px; }
-    .card {
-      background: #111827; border: 1px solid #1e293b; border-radius: 14px;
-      padding: 14px; margin-bottom: 16px;
-    }
-    .title { font-size: 1.12rem; font-weight: 700; margin-bottom: 10px; }
-    .price-list { display: flex; flex-direction: column; gap: 7px; }
-    .price-item {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
-      padding: 10px 12px; font-size: 0.9rem;
-    }
-    .price-item.best { border-color: #15803d; background: #071b12; }
-    .line { line-height: 1.35; }
-    .price { color: #22c55e; font-weight: 700; }
-    .badge {
-      display: inline-block; margin-left: 6px; font-size: 0.72rem; font-weight: 700;
-      color: #86efac; background: #14532d; padding: 2px 7px; border-radius: 999px;
-    }
-    .photos {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 10px; margin-top: 12px;
-    }
-    .photos img {
-      width: 100%; height: 200px; object-fit: cover;
-      border-radius: 10px; background: #1e293b; display: block;
-    }
-    .hidden-input { display: none; }
+    input { flex: 1; min-width: 160px; padding: 11px; border-radius: 10px; border: 1px solid #334155; background: #0b1220; color: #fff; }
+    button { padding: 11px 16px; border-radius: 10px; border: none; background: #38bdf8; color: #0b1220; font-weight: 700; cursor: pointer; }
+    .card { background: #111827; border: 1px solid #1e293b; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .ok { color: #22c55e; font-weight: 700; }
+    .bad { color: #f87171; font-weight: 700; }
+    .meta { color: #94a3b8; font-size: 0.82rem; margin-top: 4px; word-break: break-all; }
+    .precios { color: #e2e8f0; font-size: 0.9rem; margin-top: 6px; }
   </style>
 </head>
 <body>
   <div class="row">
-    <input id="q" type="text" placeholder="Buscar modelo o tienda (ej: iPhone 12, Jetstereo)..." autocomplete="off" />
-    <button id="btnBuscar" type="button">Buscar</button>
-    <button id="btnToggleForm" class="secondary" type="button">+ Agregar</button>
-    <button id="btnTodo" class="secondary" type="button">Ver todo</button>
+    <input id="worker" type="url" placeholder="URL de tu Worker (https://...workers.dev)" />
+    <input id="q" type="text" placeholder="Ej: iPhone 12" />
+    <button id="go" type="button">Probar</button>
   </div>
-
-  <div id="panel" class="panel">
-    <div class="row">
-      <input id="fTienda" type="text" placeholder="Tienda (ej: Jetstereo)" />
-      <input id="fModelo" type="text" placeholder="Modelo (ej: iPhone 12)" />
-      <input id="fPrecio" type="text" placeholder="Precio (ej: L 11,500)" />
-      <input id="fSucursal" type="text" placeholder="Sucursal (ej: Mall Multiplaza)" />
-      <button id="btnGuardar" type="button">Guardar</button>
-    </div>
-    <div class="row" style="margin-bottom:0;">
-      <button id="btnExportar" class="secondary" type="button">Exportar JSON</button>
-      <label class="btn-file secondary">
-        Importar JSON
-        <input id="fileImportar" class="hidden-input" type="file" accept=".json,application/json" />
-      </label>
-    </div>
-  </div>
-
-  <div id="msg" class="msg">Lista local de precios por tienda y sucursal (sin scraping en vivo).</div>
-  <div id="feed"></div>
+  <div id="out"></div>
 
   <script>
-    const KEY = "catalogo_tiendas_sucursales_v1";
+    const wEl = document.getElementById("worker");
+    const qEl = document.getElementById("q");
+    const outEl = document.getElementById("out");
 
-    // Ejemplos iniciales para probar el formato (puedes borrarlos o importar tu JSON)
-    const EJEMPLOS = [
-      { id: "ex-1", tienda: "Jetstereo", modelo: "iPhone 12", precio: "L 11,500", sucursal: "Mall Multiplaza" },
-      { id: "ex-2", tienda: "Diunsa", modelo: "iPhone 12", precio: "L 12,200", sucursal: "San Pedro Sula" },
-      { id: "ex-3", tienda: "El Gallo HN", modelo: "iPhone 13", precio: "L 15,900", sucursal: "Santa Cruz de Yojoa" }
-    ];
-
-    const qInput = document.getElementById("q");
-    const msgEl = document.getElementById("msg");
-    const feedEl = document.getElementById("feed");
-    const panel = document.getElementById("panel");
+    wEl.value = localStorage.getItem("w_url_test") || "";
 
     function esc(s = "") {
-      return String(s).replace(/[&<>"']/g, m => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
-      }[m]));
+      return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" }[m]));
     }
 
-    function leerDatos() {
+    document.getElementById("go").addEventListener("click", async () => {
+      const base = wEl.value.trim().replace(/\/+$/, "");
+      const q = qEl.value.trim();
+      if (!base || !q) return;
+      localStorage.setItem("w_url_test", base);
+      outEl.innerHTML = "<p class='meta'>Consultando...</p>";
+
       try {
-        const raw = localStorage.getItem(KEY);
-        if (raw === null) {
-          localStorage.setItem(KEY, JSON.stringify(EJEMPLOS));
-          return [...EJEMPLOS];
-        }
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (_) {
-        return [];
-      }
-    }
-
-    function guardarDatos(lista) {
-      localStorage.setItem(KEY, JSON.stringify(lista.slice(0, 500)));
-    }
-
-    function parsearMonto(txt = "") {
-      const limpio = String(txt).replace(/[^\d.,-]/g, "").replace(/,/g, "").trim();
-      const n = Number(limpio);
-      return Number.isFinite(n) && n > 0 ? n : NaN;
-    }
-
-    function borrarRegistro(id) {
-      guardarDatos(leerDatos().filter(x => x.id !== id));
-    }
-
-    async function commonsFotos(term, limit = 4) {
-      try {
-        const url =
-          `https://commons.wikimedia.org/w/api.php?action=query&generator=search` +
-          `&gsrnamespace=6&gsrsearch=${encodeURIComponent(term)}&gsrlimit=${limit}` +
-          `&prop=imageinfo&iiprop=url|mime&iiurlwidth=800&format=json&origin=*`;
-        const data = await fetch(url).then(r => r.json());
-        return Object.values(data.query?.pages || {})
-          .map(p => p.imageinfo?.[0])
-          .filter(info => info && info.mime?.startsWith("image/"))
-          .map(info => info.thumburl || info.url)
-          .filter(u => !/logo|icon|svg|flag|diagram/i.test(u));
-      } catch (_) {
-        return [];
-      }
-    }
-
-    async function openverseFotos(term, limit = 4) {
-      try {
-        const res = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(term)}&page_size=${limit}`);
-        if (!res.ok) return [];
+        const res = await fetch(`${base}/?q=${encodeURIComponent(q)}`);
         const data = await res.json();
-        return (data.results || []).map(r => r.thumbnail || r.url).filter(Boolean);
-      } catch (_) {
-        return [];
-      }
-    }
-
-    async function renderizar(filtro = "") {
-      const f = filtro.trim().toLowerCase();
-      const todos = leerDatos();
-      const filtrados = f
-        ? todos.filter(x =>
-            x.tienda.toLowerCase().includes(f) ||
-            x.modelo.toLowerCase().includes(f) ||
-            x.sucursal.toLowerCase().includes(f)
-          )
-        : todos;
-
-      feedEl.innerHTML = "";
-      if (!filtrados.length) {
-        msgEl.textContent = f
-          ? `Sin registros guardados para "${filtro}".`
-          : "No hay registros guardados. Usa + Agregar o Importar JSON.";
-        return;
-      }
-
-      // Agrupar por modelo para mostrar cada tienda y sucursal juntas
-      const grupos = new Map();
-      for (const item of filtrados) {
-        const key = item.modelo.toLowerCase();
-        if (!grupos.has(key)) grupos.set(key, { modelo: item.modelo, items: [] });
-        grupos.get(key).items.push(item);
-      }
-
-      msgEl.textContent = `${filtrados.length} registro(s) en ${grupos.size} modelo(s).`;
-
-      for (const grupo of grupos.values()) {
-        const ordenados = [...grupo.items].sort((a, b) => {
-          const ma = parsearMonto(a.precio);
-          const mb = parsearMonto(b.precio);
-          if (Number.isNaN(ma) && Number.isNaN(mb)) return 0;
-          if (Number.isNaN(ma)) return 1;
-          if (Number.isNaN(mb)) return -1;
-          return ma - mb;
-        });
-
-        const [ov, cm] = await Promise.all([
-          openverseFotos(grupo.modelo, 3),
-          commonsFotos(grupo.modelo, 3)
-        ]);
-        const seen = new Set();
-        const fotos = [...ov, ...cm].filter(u => u && !seen.has(u) && seen.add(u));
-
-        const card = document.createElement("section");
-        card.className = "card";
-        card.innerHTML = `
-          <div class="title">${esc(grupo.modelo)}</div>
-          <div class="price-list">
-            ${ordenados.map((it, idx) => {
-              const esMenor = idx === 0 && !Number.isNaN(parsearMonto(it.precio));
-              return `
-                <div class="price-item ${esMenor ? "best" : ""}">
-                  <div class="line">
-                    <strong>${esc(it.tienda)}</strong> — ${esc(it.modelo)} —
-                    <span class="price">${esc(it.precio)}</span> —
-                    <span style="color:#94a3b8">${esc(it.sucursal || "Sin sucursal")}</span>
-                    ${esMenor ? `<span class="badge">Menor</span>` : ""}
-                  </div>
-                  <button type="button" class="danger" data-del="${esc(it.id)}">Borrar</button>
-                </div>
-              `;
-            }).join("")}
+        outEl.innerHTML = (data.resultados || []).map(r => `
+          <div class="card">
+            <div><strong>${esc(r.tienda)}</strong> · <span class="${r.bloqueado ? "bad" : "ok"}">${r.bloqueado ? "BLOQUEADO / RETO" : `HTTP ${esc(r.status)}`}</span></div>
+            <div class="meta">Bytes: ${esc(r.bytes)} · ${esc(r.error || r.urlFinal || "")}</div>
+            <div class="precios">${r.precios?.length ? esc(r.precios.join(" | ")) : "Sin precios en HTML (o bloqueado/JS)"}</div>
           </div>
-          ${fotos.length ? `<div class="photos">${fotos.map(u => `<img src="${esc(u)}" alt="${esc(grupo.modelo)}" loading="lazy" onerror="this.remove()" />`).join("")}</div>` : ""}
-        `;
-
-        card.querySelectorAll("[data-del]").forEach(btn => {
-          btn.addEventListener("click", () => {
-            borrarRegistro(btn.getAttribute("data-del"));
-            renderizar(qInput.value);
-          });
-        });
-
-        feedEl.appendChild(card);
+        `).join("");
+      } catch (e) {
+        outEl.innerHTML = `<div class="card bad">${esc(e.message)}</div>`;
       }
-    }
-
-    document.getElementById("btnToggleForm").addEventListener("click", () => {
-      panel.style.display = panel.style.display === "block" ? "none" : "block";
     });
-
-    document.getElementById("btnGuardar").addEventListener("click", () => {
-      const tienda = document.getElementById("fTienda").value.trim();
-      const modelo = document.getElementById("fModelo").value.trim();
-      const precio = document.getElementById("fPrecio").value.trim();
-      const sucursal = document.getElementById("fSucursal").value.trim();
-      if (!tienda || !modelo || !precio) return;
-
-      const lista = leerDatos();
-      lista.unshift({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        tienda, modelo, precio, sucursal
-      });
-      guardarDatos(lista);
-
-      document.getElementById("fTienda").value = "";
-      document.getElementById("fModelo").value = "";
-      document.getElementById("fPrecio").value = "";
-      document.getElementById("fSucursal").value = "";
-      panel.style.display = "none";
-      qInput.value = modelo;
-      renderizar(modelo);
-    });
-
-    document.getElementById("btnBuscar").addEventListener("click", () => renderizar(qInput.value));
-    document.getElementById("btnTodo").addEventListener("click", () => {
-      qInput.value = "";
-      renderizar("");
-    });
-    qInput.addEventListener("keydown", e => { if (e.key === "Enter") renderizar(qInput.value); });
-
-    document.getElementById("btnExportar").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(leerDatos(), null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "precios_sucursales.json";
-      a.click();
-      URL.revokeObjectURL(a.href);
-    });
-
-    document.getElementById("fileImportar").addEventListener("change", e => {
-      const f = e.target.files?.[0];
-      if (!f) return;
-      const r = new FileReader();
-      r.onload = () => {
-        try {
-          const data = JSON.parse(String(r.result || "[]"));
-          if (!Array.isArray(data)) throw new Error("El JSON debe ser un arreglo");
-          const limpios = data
-            .filter(x => x && x.tienda && x.modelo && x.precio)
-            .map((x, i) => ({
-              id: x.id || `imp-${Date.now()}-${i}`,
-              tienda: String(x.tienda).trim(),
-              modelo: String(x.modelo).trim(),
-              precio: String(x.precio).trim(),
-              sucursal: String(x.sucursal || "").trim()
-            }));
-          guardarDatos([...limpios, ...leerDatos()]);
-          renderizar(qInput.value);
-        } catch (err) {
-          msgEl.textContent = "Error al importar JSON: " + err.message;
-        }
-      };
-      r.readAsText(f);
-      e.target.value = "";
-    });
-
-    renderizar("");
   </script>
 </body>
 </html>
