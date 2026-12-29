@@ -24,10 +24,10 @@
     .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .badge { font-size: 0.74rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
     .ok { background: #14532d; color: #86efac; }
-    .opaque { background: #422006; color: #fde047; }
+    .warn { background: #422006; color: #fde047; }
     .err { background: #450a0a; color: #fca5a5; }
     .meta { color: #94a3b8; font-size: 0.8rem; margin-top: 5px; word-break: break-all; }
-    .precios { color: #22c55e; font-size: 0.9rem; margin-top: 6px; font-weight: 700; }
+    .precios { color: #22c55e; font-size: 0.9rem; margin-top: 8px; font-weight: 700; line-height: 1.5; }
     .photos {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
       gap: 10px; margin-top: 12px;
@@ -42,10 +42,12 @@
     <button id="btn" type="button">Buscar</button>
   </div>
 
-  <div id="msg" class="msg">Sin historial ni caché local. Prueba directa contra cada URL (si hay bloqueo/CORS, te lo marca).</div>
+  <div id="msg" class="msg">Conectado a proxy-tiendas vía Cloudflare Worker.</div>
   <div id="out"></div>
 
   <script>
+    const PROXY_URL = "https://proxy-tiendas.tiktok-6890000.workers.dev";
+
     const TIENDAS = [
       { nombre: "El Gallo HN", url: q => `https://www.elgallomasgallo.com.hn/catalogsearch/result/?q=${encodeURIComponent(q)}` },
       { nombre: "Jetstereo", url: q => `https://www.jetstereo.com/catalogsearch/result/?q=${encodeURIComponent(q)}` },
@@ -78,52 +80,60 @@
       for (const rx of rxList) {
         for (const m of texto.match(rx) || []) {
           set.add(m.replace(/\s+/g, " ").trim());
-          if (set.size >= 10) break;
+          if (set.size >= 12) break;
         }
       }
       return [...set];
     }
 
-    async function consultarTienda(tienda, q) {
-      const url = tienda.url(q);
+    async function fetchConTimeout(url, ms = 12000) {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 7000);
-
+      const timer = setTimeout(() => ctrl.abort(), ms);
       try {
-        const res = await fetch(url, { signal: ctrl.signal, cache: "no-store" });
-        const html = await res.text();
-        const precios = extraerPrecios(html);
-        return {
-          tienda: tienda.nombre,
-          url,
-          clase: "ok",
-          estado: `HTTP ${res.status}`,
-          detalle: `${html.length} bytes leídos`,
-          precios
-        };
-      } catch (errCors) {
-        try {
-          const res2 = await fetch(url, { mode: "no-cors", cache: "no-store", signal: ctrl.signal });
-          return {
-            tienda: tienda.nombre,
-            url,
-            clase: "opaque",
-            estado: `BLOQUEADO CORS (${res2.type || "opaque"})`,
-            detalle: "Respuesta opaca: el navegador oculta el HTML y los precios.",
-            precios: []
-          };
-        } catch (errNet) {
-          return {
-            tienda: tienda.nombre,
-            url,
-            clase: "err",
-            estado: "BLOQUEADO / ERROR",
-            detalle: errNet?.name === "AbortError" ? "Timeout (7s)" : (errNet?.message || errCors?.message || "Sin acceso"),
-            precios: []
-          };
-        }
+        return await fetch(url, { signal: ctrl.signal, cache: "no-store" });
       } finally {
         clearTimeout(timer);
+      }
+    }
+
+    async function consultarTienda(tienda, q) {
+      const targetUrl = tienda.url(q);
+      const viaProxy = `${PROXY_URL}/?url=${encodeURIComponent(targetUrl)}`;
+
+      try {
+        const res = await fetchConTimeout(viaProxy, 12000);
+        const html = await res.text();
+        const statusReal = res.headers.get("X-Target-Status") || res.status;
+        const precios = extraerPrecios(html);
+
+        if (!res.ok) {
+          return {
+            tienda: tienda.nombre,
+            url: targetUrl,
+            clase: "warn",
+            estado: `HTTP ${statusReal}`,
+            detalle: `${html.length} bytes (la tienda puede haber pedido CAPTCHA o bloqueado el bot).`,
+            precios
+          };
+        }
+
+        return {
+          tienda: tienda.nombre,
+          url: targetUrl,
+          clase: "ok",
+          estado: `HTTP ${statusReal}`,
+          detalle: `${html.length} bytes leídos${precios.length ? "" : " (sin precios visibles en el HTML estático; puede cargar por JS)"}`,
+          precios
+        };
+      } catch (err) {
+        return {
+          tienda: tienda.nombre,
+          url: targetUrl,
+          clase: "err",
+          estado: "ERROR DE CONEXIÓN",
+          detalle: err?.name === "AbortError" ? "Timeout (12s)" : (err?.message || "No se pudo conectar al Worker"),
+          precios: []
+        };
       }
     }
 
@@ -145,7 +155,7 @@
       const q = qEl.value.trim();
       if (!q) return;
       outEl.innerHTML = "";
-      msgEl.textContent = `Probando "${q}" en ${TIENDAS.length} tiendas...`;
+      msgEl.textContent = `Consultando "${q}" en ${TIENDAS.length} tiendas...`;
 
       const [resultados, fotos] = await Promise.all([
         Promise.all(TIENDAS.map(t => consultarTienda(t, q))),
