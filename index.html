@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Artículos, Precios y Fotos</title>
+  <title>Artículos, Precios por Tienda y Fotos</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 820px; margin: 0 auto; }
@@ -24,6 +24,7 @@
       padding: 12px; margin-bottom: 14px; display: none;
     }
     .msg { color: #94a3b8; font-size: 0.88rem; margin-bottom: 14px; }
+    .note { color: #94a3b8; font-size: 0.8rem; margin-bottom: 10px; line-height: 1.35; }
     .stats {
       display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
       font-size: 0.84rem; color: #cbd5e1;
@@ -31,13 +32,24 @@
     .stats span {
       background: #0b1220; border: 1px solid #334155; border-radius: 8px; padding: 5px 9px;
     }
+    .store-links { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .store-link {
+      text-decoration: none; font-size: 0.8rem; font-weight: 600;
+      color: #7dd3fc; background: #0b1220; border: 1px solid #1e3a5f;
+      border-radius: 8px; padding: 6px 10px;
+    }
     .saved-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
     .saved-row {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       background: #0b1220; border: 1px solid #1e293b; border-radius: 8px; padding: 8px 10px;
       font-size: 0.88rem;
     }
+    .saved-row.best { border-color: #15803d; background: #071b12; }
     .saved-price { color: #22c55e; font-weight: 700; }
+    .badge-best {
+      display: inline-block; margin-left: 6px; font-size: 0.72rem; font-weight: 700;
+      color: #86efac; background: #14532d; padding: 2px 6px; border-radius: 999px;
+    }
     .item-block { margin-bottom: 26px; background: #111827; border: 1px solid #1e293b; border-radius: 14px; padding: 14px; }
     .item-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
     .photos { display: flex; flex-direction: column; gap: 10px; }
@@ -51,7 +63,7 @@
 </head>
 <body>
   <div class="row">
-    <input id="q" type="text" placeholder="Buscar artículo (ej: iPhone, Samsung)..." autocomplete="off" />
+    <input id="q" type="text" placeholder="Buscar artículo (ej: iPhone 15, Samsung)..." autocomplete="off" />
     <button id="btn" type="button">Buscar</button>
     <button id="toggleSave" class="secondary" type="button">+ Precio</button>
     <button id="btnSaved" class="secondary" type="button">Guardados</button>
@@ -60,6 +72,7 @@
   <div id="panel" class="panel">
     <div class="row">
       <input id="pName" type="text" placeholder="Artículo (ej: iPhone 15)" />
+      <input id="pStore" type="text" placeholder="Tienda (ej: Jetstereo, Diunsa)" />
       <input id="pCity" type="text" placeholder="Ciudad (ej: San Pedro Sula)" />
       <input id="pPrice" type="text" placeholder="Precio (ej: L 22,500)" />
       <button id="savePrice" type="button">Guardar</button>
@@ -73,7 +86,10 @@
     </div>
   </div>
 
-  <div id="msg" class="msg">Busca un artículo o guarda precios de referencia en este dispositivo.</div>
+  <p class="note">
+    Nota: un HTML estático no puede leer precios en vivo de otras tiendas por CORS/bloqueos. Aquí comparas los precios que registras por tienda y abres búsquedas directas.
+  </p>
+  <div id="msg" class="msg">Busca un artículo o guarda precios por tienda en este dispositivo.</div>
   <div id="feed"></div>
 
   <script>
@@ -99,16 +115,13 @@
     }
 
     function escribirGuardados(lista) {
-      localStorage.setItem(KEY, JSON.stringify(lista.slice(0, 200)));
+      localStorage.setItem(KEY, JSON.stringify(lista.slice(0, 300)));
     }
 
     function parsearMonto(texto = "") {
       const limpio = String(texto).replace(/[^\d.,-]/g, "").trim();
       if (!limpio) return NaN;
-      // Maneja formatos como 22,500 o 22500.50
-      const normalizado = limpio.includes(",") && limpio.includes(".")
-        ? limpio.replace(/,/g, "")
-        : limpio.replace(/,/g, "");
+      const normalizado = limpio.replace(/,/g, "");
       const num = Number(normalizado);
       return Number.isFinite(num) && num > 0 ? num : NaN;
     }
@@ -117,11 +130,12 @@
       return "L " + num.toLocaleString("en-US", { maximumFractionDigits: 2 });
     }
 
-    function guardarPrecio(nombre, ciudad, precio) {
+    function guardarPrecio(nombre, tienda, ciudad, precio) {
       const lista = leerGuardados();
       lista.unshift({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         nombre: nombre.trim(),
+        tienda: (tienda || "Sin tienda").trim(),
         ciudad: ciudad.trim(),
         precio: precio.trim(),
         fecha: new Date().toISOString().slice(0, 10)
@@ -143,6 +157,20 @@
       return { min, max, avg, count: montos.length };
     }
 
+    function enlacesTiendas(term) {
+      const enc = encodeURIComponent(term);
+      const tiendas = [
+        { nombre: "Google Shopping", url: `https://www.google.com/search?tbm=shop&q=${enc}` },
+        { nombre: "El Gallo HN", url: `https://www.elgallomasgallo.com.hn/catalogsearch/result/?q=${enc}` },
+        { nombre: "Jetstereo", url: `https://www.jetstereo.com/catalogsearch/result/?q=${enc}` },
+        { nombre: "Diunsa", url: `https://www.diunsa.hn/catalogsearch/result/?q=${enc}` },
+        { nombre: "eBay", url: `https://www.ebay.com/sch/i.html?_nkw=${enc}` }
+      ];
+      return `<div class="store-links">${
+        tiendas.map(t => `<a class="store-link" href="${t.url}" target="_blank" rel="noopener noreferrer">${esc(t.nombre)}</a>`).join("")
+      }</div>`;
+    }
+
     function renderGuardadosListado() {
       const lista = leerGuardados();
       feedEl.innerHTML = "";
@@ -155,17 +183,18 @@
       const sec = document.createElement("section");
       sec.className = "item-block";
       sec.innerHTML = `
-        <div class="item-title">Precios guardados</div>
+        <div class="item-title">Precios guardados por tienda</div>
         <div class="saved-list">
           ${lista.map(item => `
             <div class="saved-row">
               <div>
                 <strong>${esc(item.nombre)}</strong>
+                · <span style="color:#7dd3fc">${esc(item.tienda || "Sin tienda")}</span>
                 ${item.ciudad ? ` · <span style="color:#94a3b8">${esc(item.ciudad)}</span>` : ""}
                 <div class="saved-price">${esc(item.precio)}</div>
               </div>
               <div style="display:flex; gap:6px;">
-                <button type="button" class="secondary" style="padding:6px 10px; font-size:0.8rem;" data-buscar="${esc(item.nombre)}">Ver</button>
+                <button type="button" class="secondary" style="padding:6px 10px; font-size:0.8rem;" data-buscar="${esc(item.nombre)}">Comparar</button>
                 <button type="button" class="danger" data-borrar="${esc(item.id)}">Borrar</button>
               </div>
             </div>
@@ -219,12 +248,13 @@
 
       const ql = q.toLowerCase();
       const matches = leerGuardados().filter(x =>
-        x.nombre.toLowerCase().includes(ql) || x.ciudad.toLowerCase().includes(ql)
+        x.nombre.toLowerCase().includes(ql) ||
+        (x.tienda || "").toLowerCase().includes(ql) ||
+        (x.ciudad || "").toLowerCase().includes(ql)
       );
 
-      // Agrupa por artículo para evitar repetir consultas de fotos
       const grupos = new Map();
-      for (const m of matches.slice(0, 20)) {
+      for (const m of matches.slice(0, 40)) {
         const key = m.nombre.toLowerCase();
         if (!grupos.has(key)) grupos.set(key, { nombre: m.nombre, registros: [] });
         grupos.get(key).registros.push(m);
@@ -236,37 +266,55 @@
       msgEl.textContent = "";
 
       for (const grupo of grupos.values()) {
+        const ordenados = [...grupo.registros].sort((a, b) => {
+          const ma = parsearMonto(a.precio);
+          const mb = parsearMonto(b.precio);
+          if (Number.isNaN(ma) && Number.isNaN(mb)) return 0;
+          if (Number.isNaN(ma)) return 1;
+          if (Number.isNaN(mb)) return -1;
+          return ma - mb;
+        });
+
+        const stats = resumenPrecios(ordenados);
+        const statsHtml = stats
+          ? `<div class="stats">
+               <span>Menor: <strong>${formatoMonto(stats.min)}</strong></span>
+               <span>Prom: <strong>${formatoMonto(stats.avg)}</strong></span>
+               <span>Mayor: <strong>${formatoMonto(stats.max)}</strong></span>
+               <span>Tiendas/regs: <strong>${stats.count}</strong></span>
+             </div>`
+          : "";
+
+        const listaHtml = ordenados.length
+          ? `<div class="saved-list">
+               ${ordenados.map((item, idx) => {
+                 const monto = parsearMonto(item.precio);
+                 const esMenor = idx === 0 && !Number.isNaN(monto);
+                 const diffTexto = (!esMenor && stats && !Number.isNaN(monto))
+                   ? ` · <span style="color:#fbbf24">+${formatoMonto(monto - stats.min)}</span>`
+                   : "";
+                 return `
+                   <div class="saved-row ${esMenor ? "best" : ""}">
+                     <div>
+                       <strong>${esc(item.tienda || "Sin tienda")}</strong>
+                       ${esMenor ? `<span class="badge-best">Más barato</span>` : ""}
+                       ${item.ciudad ? ` · <span style="color:#94a3b8">${esc(item.ciudad)}</span>` : ""}
+                       ${item.fecha ? ` · <span style="color:#64748b">${esc(item.fecha)}</span>` : ""}
+                       <div class="saved-price">${esc(item.precio)}${diffTexto}</div>
+                     </div>
+                     <button type="button" class="danger" data-borrar="${esc(item.id)}">Borrar</button>
+                   </div>
+                 `;
+               }).join("")}
+             </div>`
+          : `<p class="msg">Sin precios registrados por tienda todavía. Usa los accesos rápidos o agrega precios con "+ Precio".</p>`;
+
         const [ov, cm] = await Promise.all([
           openverseFotos(grupo.nombre, 6),
           commonsFotos(grupo.nombre, 6).catch(() => [])
         ]);
         const seen = new Set();
         const fotos = [...ov, ...cm].filter(u => u && !seen.has(u) && seen.add(u));
-
-        const stats = resumenPrecios(grupo.registros);
-        const statsHtml = stats
-          ? `<div class="stats">
-               <span>Mín: <strong>${formatoMonto(stats.min)}</strong></span>
-               <span>Prom: <strong>${formatoMonto(stats.avg)}</strong></span>
-               <span>Máx: <strong>${formatoMonto(stats.max)}</strong></span>
-               <span>Registros: <strong>${stats.count}</strong></span>
-             </div>`
-          : "";
-
-        const listaHtml = grupo.registros.length
-          ? `<div class="saved-list">
-               ${grupo.registros.map(item => `
-                 <div class="saved-row">
-                   <div>
-                     <span class="saved-price">${esc(item.precio)}</span>
-                     ${item.ciudad ? ` · ${esc(item.ciudad)}` : ""}
-                     ${item.fecha ? ` · <span style="color:#64748b">${esc(item.fecha)}</span>` : ""}
-                   </div>
-                   <button type="button" class="danger" data-borrar="${esc(item.id)}">Borrar</button>
-                 </div>
-               `).join("")}
-             </div>`
-          : "";
 
         const fotosHtml = fotos.length
           ? `<div class="photos">
@@ -278,6 +326,7 @@
         sec.className = "item-block";
         sec.innerHTML = `
           <div class="item-title">${esc(grupo.nombre)}</div>
+          ${enlacesTiendas(grupo.nombre)}
           ${statsHtml}
           ${listaHtml}
           ${fotosHtml}
@@ -302,11 +351,13 @@
 
     document.getElementById("savePrice").addEventListener("click", () => {
       const n = document.getElementById("pName").value.trim();
+      const t = document.getElementById("pStore").value.trim();
       const c = document.getElementById("pCity").value.trim();
       const p = document.getElementById("pPrice").value.trim();
       if (!n || !p) return;
-      guardarPrecio(n, c, p);
+      guardarPrecio(n, t, c, p);
       document.getElementById("pName").value = "";
+      document.getElementById("pStore").value = "";
       document.getElementById("pCity").value = "";
       document.getElementById("pPrice").value = "";
       panel.style.display = "none";
@@ -317,7 +368,7 @@
       const blob = new Blob([JSON.stringify(leerGuardados(), null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "precios_referencia.json";
+      a.download = "precios_por_tienda.json";
       a.click();
       URL.revokeObjectURL(a.href);
     });
@@ -335,6 +386,7 @@
             .map((x, i) => ({
               id: x.id || `imp-${Date.now()}-${i}`,
               nombre: String(x.nombre).trim(),
+              tienda: String(x.tienda || "Sin tienda").trim(),
               ciudad: String(x.ciudad || "").trim(),
               precio: String(x.precio).trim(),
               fecha: String(x.fecha || "").slice(0, 10)
