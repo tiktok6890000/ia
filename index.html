@@ -32,7 +32,7 @@
     .card-body { display: flex; gap: 12px; align-items: flex-start; margin-top: 8px; }
     .thumb {
       width: 96px; height: 96px; flex: 0 0 96px; border-radius: 10px;
-      object-fit: cover; background: #1e293b; border: 1px solid #334155;
+      object-fit: contain; background: #ffffff; border: 1px solid #334155; padding: 4px;
     }
     .info { flex: 1; min-width: 0; }
     .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -89,6 +89,8 @@
       { id: "ebay", nombre: "eBay", url: q => `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(q)}` }
     ];
 
+    const BLOQUEO_IMG_RX = /whatsapp|facebook|instagram|messenger|twitter|youtube|tiktok|aniversario|promo|envio|gratis|logo|brand|sprite|icon|placeholder|banner|avatar|payment|visa|mastercard|footer|header|menu/i;
+
     const qEl = document.getElementById("q");
     const msgEl = document.getElementById("msg");
     const summaryEl = document.getElementById("summary");
@@ -116,25 +118,40 @@
       }
     }
 
-    function extraerImagen(html, baseUrl) {
-      const metaRx = [
-        /<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']/i,
-        /<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']/i
-      ];
-      for (const rx of metaRx) {
-        const m = html.match(rx);
-        const url = resolverUrl(m?.[1], baseUrl);
-        if (url && !/logo|sprite|icon|placeholder/i.test(url)) return url;
-      }
+    function extraerImagen(html, baseUrl, query) {
+      const tokens = query.toLowerCase().split(/\s+/).filter(t => t.length >= 2);
+      const candidatos = [];
 
-      const imgRx = /<img[^>]+(?:data-src|src)=["']([^"']+)["']/gi;
+      const imgTagRx = /<img\b[^>]*>/gi;
       let m;
-      while ((m = imgRx.exec(html)) !== null) {
-        const url = resolverUrl(m[1], baseUrl);
+      while ((m = imgTagRx.exec(html)) !== null) {
+        const tag = m[0];
+        const srcMatch = tag.match(/\b(?:data-src|data-lazy-src|src)=["']([^"']+)["']/i);
+        const altMatch = tag.match(/\balt=["']([^"']*)["']/i);
+        const url = resolverUrl(srcMatch?.[1], baseUrl);
         if (!url) continue;
         if (/\.(?:svg|gif)(\?|$)/i.test(url)) continue;
-        if (/logo|icon|banner|sprite|avatar|payment|visa|mastercard|footer|header/i.test(url)) continue;
-        return url;
+        if (BLOQUEO_IMG_RX.test(url) || BLOQUEO_IMG_RX.test(altMatch?.[1] || "")) continue;
+
+        const hay = `${url} ${altMatch?.[1] || ""}`.toLowerCase();
+        let score = 0;
+        for (const tok of tokens) {
+          if (hay.includes(tok)) score += 3;
+        }
+        if (/product|catalog|media|vtexassets|item|sku/i.test(url)) score += 2;
+        if (score >= 2) candidatos.push({ url, score });
+      }
+
+      if (candidatos.length) {
+        candidatos.sort((a, b) => b.score - a.score);
+        return candidatos[0].url;
+      }
+
+      const metaRx = /<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']/i;
+      const mm = html.match(metaRx);
+      const metaUrl = resolverUrl(mm?.[1], baseUrl);
+      if (metaUrl && !BLOQUEO_IMG_RX.test(metaUrl) && !/\.(?:svg|gif)(\?|$)/i.test(metaUrl)) {
+        return metaUrl;
       }
       return "";
     }
@@ -150,7 +167,7 @@
     }
 
     function extraerPrecios(html) {
-      const encontrados = new Map();
+      const mapa = new Map();
 
       const rxJson = /"(?:price|lowPrice)"\s*:\s*"?(\d{2,6}(?:\.\d{1,2})?)"?/gi;
       let jm;
@@ -158,11 +175,8 @@
         const val = normalizarMonto(jm[1]);
         if (val !== null) {
           const key = `HNL_${val.toFixed(2)}`;
-          if (!encontrados.has(key)) {
-            encontrados.set(key, `L ${val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-          }
+          mapa.set(key, { moneda: "L", val, count: (mapa.get(key)?.count || 0) + 1 });
         }
-        if (encontrados.size >= 6) break;
       }
 
       const texto = html
@@ -179,19 +193,16 @@
         for (const m of texto.match(rx) || []) {
           const val = normalizarMonto(m);
           if (val === null) continue;
-          const esUsd = m.trim().startsWith("$");
-          const key = `${esUsd ? "USD" : "HNL"}_${val.toFixed(2)}`;
-          if (!encontrados.has(key)) {
-            encontrados.set(
-              key,
-              `${esUsd ? "$" : "L"} ${val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-            );
-          }
-          if (encontrados.size >= 8) break;
+          const moneda = m.trim().startsWith("$") ? "$" : "L";
+          const key = `${moneda}_${val.toFixed(2)}`;
+          mapa.set(key, { moneda, val, count: (mapa.get(key)?.count || 0) + 1 });
         }
       }
 
-      return [...encontrados.values()].slice(0, 4);
+      const ordenados = [...mapa.values()].sort((a, b) => b.count - a.count || a.val - b.val);
+      return ordenados.slice(0, 4).map(item =>
+        `${item.moneda} ${item.val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      );
     }
 
     function actualizarResumen() {
@@ -227,7 +238,7 @@
         const html = await res.text();
         const statusReal = res.headers.get("X-Target-Status") || res.status;
         const precios = extraerPrecios(html);
-        const imagen = extraerImagen(html, targetUrl);
+        const imagen = extraerImagen(html, targetUrl, q);
 
         if (!res.ok) {
           return {
@@ -304,7 +315,12 @@
               ${imgSrc ? `<img class="thumb" src="${esc(imgSrc)}" alt="${esc(r.tienda)} - ${esc(ultimoQuery)}" loading="lazy" onerror="if(this.dataset.fb){this.remove();}else if('${esc(fotoRespaldo)}'){this.dataset.fb='1';this.src='${esc(fotoRespaldo)}';}else{this.remove();}" />` : ""}
               <div class="info">
                 <div class="price-main">${esc(precioPrincipal)}</div>
-                ${extras.length ? `<div class="price-sub">Otros: ${esc(extras.join(" · "))}</div>` : ""}
+                ${extras.length ? `
+                  <details style="margin-top:4px;">
+                    <summary class="price-sub" style="cursor:pointer;">Ver otros precios (${extras.length})</summary>
+                    <div class="price-sub">${esc(extras.join(" · "))}</div>
+                  </details>
+                ` : ""}
                 <div class="meta">${esc(origenImg)} · ${esc(r.detalle)}</div>
                 <div class="manual-row">
                   <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Abrir en tienda</a>
