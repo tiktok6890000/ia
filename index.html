@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Consulta en Vivo por Tienda</title>
+  <title>Comparador en Vivo Honduras</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 840px; margin: 0 auto; }
+    body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 860px; margin: 0 auto; }
     .row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
     input {
       flex: 1; min-width: 180px; padding: 11px 12px; border-radius: 10px;
@@ -16,48 +16,68 @@
       padding: 11px 16px; border-radius: 10px; border: none;
       background: #38bdf8; color: #0b1220; font-weight: 700; cursor: pointer; font-size: 0.9rem;
     }
-    .msg { color: #94a3b8; font-size: 0.88rem; margin-bottom: 12px; line-height: 1.4; }
+    .secondary { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+    .msg { color: #94a3b8; font-size: 0.86rem; margin-bottom: 12px; line-height: 1.4; }
     .card {
       background: #111827; border: 1px solid #1e293b; border-radius: 14px;
       padding: 14px; margin-bottom: 12px;
     }
     .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .badge { font-size: 0.74rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+    .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
     .ok { background: #14532d; color: #86efac; }
     .warn { background: #422006; color: #fde047; }
     .err { background: #450a0a; color: #fca5a5; }
     .meta { color: #94a3b8; font-size: 0.8rem; margin-top: 5px; word-break: break-all; }
     .precios { color: #22c55e; font-size: 0.9rem; margin-top: 8px; font-weight: 700; line-height: 1.5; }
+    .manual-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+    .price-input { width: 140px; flex: 0 0 auto; padding: 6px 10px; font-size: 0.85rem; }
+    .summary { color: #22c55e; font-size: 0.9rem; font-weight: 700; margin-bottom: 12px; }
     .photos {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
       gap: 10px; margin-top: 12px;
     }
-    .photos img { width: 100%; height: 185px; object-fit: cover; border-radius: 10px; background: #1e293b; display: block; }
+    .photos img { width: 100%; height: 170px; object-fit: cover; border-radius: 10px; background: #1e293b; display: block; }
     a { color: #7dd3fc; font-size: 0.82rem; }
   </style>
 </head>
 <body>
   <div class="row">
-    <input id="q" type="text" placeholder="Buscar en vivo (ej: iPhone 12, Samsung A55)..." autocomplete="off" />
+    <input id="q" type="text" placeholder="Buscar en vivo (ej: Samsung S24, iPhone 15, LG Smart TV)..." autocomplete="off" />
     <button id="btn" type="button">Buscar</button>
+    <button id="clearBtn" type="button" class="secondary">Limpiar</button>
   </div>
 
-  <div id="msg" class="msg">Conectado a proxy-tiendas vía Cloudflare Worker.</div>
+  <div id="msg" class="msg">Conectado a proxy-tiendas vía Cloudflare Worker. Incluye tiendas de Honduras + eBay.</div>
+  <div id="summary" class="summary"></div>
   <div id="out"></div>
 
   <script>
     const PROXY_URL = "https://proxy-tiendas.tiktok-6890000.workers.dev";
 
     const TIENDAS = [
-      { nombre: "El Gallo HN", url: q => `https://www.elgallomasgallo.com.hn/catalogsearch/result/?q=${encodeURIComponent(q)}` },
-      { nombre: "Jetstereo", url: q => `https://www.jetstereo.com/catalogsearch/result/?q=${encodeURIComponent(q)}` },
-      { nombre: "Diunsa", url: q => `https://www.diunsa.hn/catalogsearch/result/?q=${encodeURIComponent(q)}` },
-      { nombre: "La Curacao HN", url: q => `https://www.lacuracaonline.com/honduras/catalogsearch/result/?q=${encodeURIComponent(q)}` },
-      { nombre: "eBay", url: q => `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(q)}` }
+      // Cadenas de electrodomésticos, tecnología y departamentales a nivel nacional
+      { id: "gallo", nombre: "El Gallo HN", url: q => `https://www.elgallomasgallo.com.hn/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+      { id: "jet", nombre: "Jetstereo", url: q => `https://www.jetstereo.com/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+      { id: "diunsa", nombre: "Diunsa", url: q => `https://www.diunsa.hn/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+      { id: "curacao", nombre: "La Curacao HN", url: q => `https://www.lacuracaonline.com/honduras/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+      { id: "elektra", nombre: "Elektra HN", url: q => `https://www.elektra.com.hn/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+      { id: "ladylee", nombre: "Lady Lee", url: q => `https://ladylee.net/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+      { id: "tropigas", nombre: "Almacenes Tropigas HN", url: q => `https://www.almacenestropigas.com/honduras/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+      { id: "siman", nombre: "Siman HN", url: q => `https://hn.siman.com/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+      { id: "radioshack", nombre: "RadioShack HN", url: q => `https://www.radioshackla.com/honduras/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+      { id: "pricesmart", nombre: "PriceSmart HN", url: q => `https://www.pricesmart.com/es-hn/busqueda?q=${encodeURIComponent(q)}` },
+      { id: "walmart", nombre: "Walmart / Paiz HN", url: q => `https://www.walmart.com.hn/${encodeURIComponent(q)}?_q=${encodeURIComponent(q)}&map=ft` },
+      { id: "sycom", nombre: "Sycom HN", url: q => `https://sycomhn.com/?s=${encodeURIComponent(q)}&post_type=product` },
+      { id: "acosa", nombre: "ACOSA HN", url: q => `https://acosa.com.hn/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+      { id: "compustore", nombre: "Compustore HN", url: q => `https://www.google.com/search?q=site:compustore.hn+${encodeURIComponent(q)}` },
+
+      // Referencia internacional
+      { id: "ebay", nombre: "eBay", url: q => `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(q)}` }
     ];
 
     const qEl = document.getElementById("q");
     const msgEl = document.getElementById("msg");
+    const summaryEl = document.getElementById("summary");
     const outEl = document.getElementById("out");
 
     function esc(s = "") {
@@ -67,14 +87,26 @@
     }
 
     function extraerPrecios(html) {
+      const set = new Set();
+
+      // 1) Buscar precios en JSON-LD o atributos comunes
+      const rxJson = /"(?:price|lowPrice|highPrice)"\s*:\s*"?(\d{2,7}(?:\.\d{1,2})?)"?/gi;
+      let jm;
+      while ((jm = rxJson.exec(html)) !== null) {
+        set.add(`L ${jm[1]}`);
+        if (set.size >= 10) break;
+      }
+
+      // 2) Buscar en texto visible
       const texto = html
         .replace(/<script[\s\S]*?<\/script>/gi, " ")
         .replace(/<style[\s\S]*?<\/style>/gi, " ")
         .replace(/<[^>]+>/g, " ");
-      const set = new Set();
+
       const rxList = [
         /\bL\.?\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/g,
         /\bHNL\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/gi,
+        /\bLPS\.?\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/gi,
         /\$\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/g
       ];
       for (const rx of rxList) {
@@ -84,6 +116,20 @@
         }
       }
       return [...set];
+    }
+
+    function actualizarResumen() {
+      const vals = [...document.querySelectorAll(".price-input")]
+        .map(el => ({ tienda: el.dataset.tienda, val: parseFloat(el.value) }))
+        .filter(x => !Number.isNaN(x.val) && x.val > 0);
+      if (!vals.length) {
+        summaryEl.textContent = "";
+        return;
+      }
+      vals.sort((a, b) => a.val - b.val);
+      const min = vals[0];
+      const max = vals[vals.length - 1];
+      summaryEl.textContent = `Menor: ${min.tienda} (${min.val.toLocaleString()}) · Mayor: ${max.tienda} (${max.val.toLocaleString()}) · Dif: ${(max.val - min.val).toLocaleString()}`;
     }
 
     async function fetchConTimeout(url, ms = 12000) {
@@ -108,16 +154,18 @@
 
         if (!res.ok) {
           return {
+            id: tienda.id,
             tienda: tienda.nombre,
             url: targetUrl,
             clase: "warn",
             estado: `HTTP ${statusReal}`,
-            detalle: `${html.length} bytes (la tienda puede haber pedido CAPTCHA o bloqueado el bot).`,
+            detalle: `${html.length} bytes (la tienda puede bloquear bots o pedir CAPTCHA).`,
             precios
           };
         }
 
         return {
+          id: tienda.id,
           tienda: tienda.nombre,
           url: targetUrl,
           clase: "ok",
@@ -127,6 +175,7 @@
         };
       } catch (err) {
         return {
+          id: tienda.id,
           tienda: tienda.nombre,
           url: targetUrl,
           clase: "err",
@@ -155,6 +204,7 @@
       const q = qEl.value.trim();
       if (!q) return;
       outEl.innerHTML = "";
+      summaryEl.textContent = "";
       msgEl.textContent = `Consultando "${q}" en ${TIENDAS.length} tiendas...`;
 
       const [resultados, fotos] = await Promise.all([
@@ -162,19 +212,26 @@
         fotosCommons(q, 3)
       ]);
 
-      msgEl.textContent = `Listo para "${q}".`;
+      msgEl.textContent = `Listo para "${q}" (${TIENDAS.length} tiendas).`;
 
-      outEl.innerHTML = resultados.map(r => `
-        <section class="card">
-          <div class="head">
-            <strong>${esc(r.tienda)}</strong>
-            <span class="badge ${r.clase}">${esc(r.estado)}</span>
-          </div>
-          <div class="meta">${esc(r.detalle)}</div>
-          <div class="meta"><a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Abrir en tienda</a></div>
-          ${r.precios.length ? `<div class="precios">${esc(r.precios.join(" · "))}</div>` : ""}
-        </section>
-      `).join("") + (fotos.length ? `
+      outEl.innerHTML = resultados.map(r => {
+        const key = `precio_${q.toLowerCase()}_${r.id}`;
+        const saved = localStorage.getItem(key) || "";
+        return `
+          <section class="card">
+            <div class="head">
+              <strong>${esc(r.tienda)}</strong>
+              <span class="badge ${r.clase}">${esc(r.estado)}</span>
+            </div>
+            <div class="meta">${esc(r.detalle)}</div>
+            <div class="manual-row">
+              <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Abrir en tienda</a>
+              <input class="price-input" type="number" step="0.01" placeholder="Anotar precio" value="${esc(saved)}" data-key="${esc(key)}" data-tienda="${esc(r.tienda)}" />
+            </div>
+            ${r.precios.length ? `<div class="precios">${esc(r.precios.join(" · "))}</div>` : ""}
+          </section>
+        `;
+      }).join("") + (fotos.length ? `
         <section class="card">
           <strong>Fotos de referencia</strong>
           <div class="photos">
@@ -182,9 +239,23 @@
           </div>
         </section>
       ` : "");
+
+      document.querySelectorAll(".price-input").forEach(inp => {
+        inp.addEventListener("input", () => {
+          localStorage.setItem(inp.dataset.key, inp.value);
+          actualizarResumen();
+        });
+      });
+      actualizarResumen();
     }
 
     document.getElementById("btn").addEventListener("click", buscar);
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      qEl.value = "";
+      outEl.innerHTML = "";
+      summaryEl.textContent = "";
+      msgEl.textContent = "Listo para una nueva búsqueda.";
+    });
     qEl.addEventListener("keydown", e => { if (e.key === "Enter") buscar(); });
   </script>
 </body>
