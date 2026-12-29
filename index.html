@@ -71,7 +71,7 @@
       { id: "jet", nombre: "Jetstereo", url: q => `https://www.jetstereo.com/catalogsearch/result/?q=${encodeURIComponent(q)}` },
       { id: "diunsa", nombre: "Diunsa", url: q => `https://www.diunsa.hn/catalogsearch/result/?q=${encodeURIComponent(q)}` },
       { id: "curacao", nombre: "La Curacao HN", url: q => `https://www.lacuracaonline.com/honduras/catalogsearch/result/?q=${encodeURIComponent(q)}` },
-      { id: "elektra", nombre: "Elektra HN", url: q => `https://www.elektra.com.hn/catalogsearch/result/?q=${encodeURIComponent(q)}` },
+      { id: "elektra", nombre: "Elektra HN", url: q => `https://www.elektra.com.hn/${encodeURIComponent(q)}?_q=${encodeURIComponent(q)}&map=ft` },
       { id: "ladylee", nombre: "Lady Lee", url: q => `https://ladylee.net/catalogsearch/result/?q=${encodeURIComponent(q)}` },
       { id: "tropigas", nombre: "Almacenes Tropigas HN", url: q => `https://www.almacenestropigas.com/honduras/catalogsearch/result/?q=${encodeURIComponent(q)}` },
       { id: "siman", nombre: "Siman HN", url: q => `https://hn.siman.com/catalogsearch/result/?q=${encodeURIComponent(q)}` },
