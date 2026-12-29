@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Artículos, Precios por Tienda y Fotos</title>
+  <title>Catálogo de Precios por Tienda y Sucursal</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 860px; margin: 0 auto; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
     input {
-      flex: 1; min-width: 150px; padding: 11px 12px; border-radius: 10px;
+      flex: 1; min-width: 140px; padding: 11px 12px; border-radius: 10px;
       border: 1px solid #334155; background: #0b1220; color: #f8fafc; font-size: 0.95rem;
     }
-    button {
-      padding: 11px 16px; border-radius: 10px; border: none;
-      background: #38bdf8; color: #0b1220; font-weight: 700; cursor: pointer;
+    button, .btn-file {
+      padding: 11px 15px; border-radius: 10px; border: none;
+      background: #38bdf8; color: #0b1220; font-weight: 700; cursor: pointer; font-size: 0.9rem;
     }
-    button:hover { filter: brightness(1.06); }
+    button:hover, .btn-file:hover { filter: brightness(1.06); }
     .secondary { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
     .danger { background: #3f1d24; color: #fecdd3; border: 1px solid #9f1239; padding: 6px 10px; font-size: 0.8rem; }
     .panel {
@@ -24,91 +24,77 @@
       padding: 12px; margin-bottom: 14px; display: none;
     }
     .msg { color: #94a3b8; font-size: 0.88rem; margin-bottom: 12px; }
-    .note { color: #94a3b8; font-size: 0.8rem; margin-bottom: 10px; line-height: 1.35; }
-    .card, .item-block {
+    .card {
       background: #111827; border: 1px solid #1e293b; border-radius: 14px;
       padding: 14px; margin-bottom: 16px;
     }
-    .item-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
-    .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: 0.84rem; color: #cbd5e1; }
-    .stats span { background: #0b1220; border: 1px solid #334155; border-radius: 8px; padding: 5px 9px; }
-    .store-links { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-    .store-link {
-      text-decoration: none; font-size: 0.8rem; font-weight: 600;
-      color: #7dd3fc; background: #0b1220; border: 1px solid #1e3a5f;
-      border-radius: 8px; padding: 6px 10px;
-    }
-    .saved-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-    .saved-row, .diag-row {
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    .title { font-size: 1.12rem; font-weight: 700; margin-bottom: 10px; }
+    .price-list { display: flex; flex-direction: column; gap: 7px; }
+    .price-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
       background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
-      padding: 10px 12px; margin-bottom: 8px; font-size: 0.88rem;
+      padding: 10px 12px; font-size: 0.9rem;
     }
-    .saved-row.best { border-color: #15803d; background: #071b12; }
-    .saved-price, .precios { color: #22c55e; font-weight: 700; margin-top: 3px; }
-    .badge-best, .tag {
+    .price-item.best { border-color: #15803d; background: #071b12; }
+    .line { line-height: 1.35; }
+    .price { color: #22c55e; font-weight: 700; }
+    .badge {
       display: inline-block; margin-left: 6px; font-size: 0.72rem; font-weight: 700;
-      padding: 2px 8px; border-radius: 999px;
+      color: #86efac; background: #14532d; padding: 2px 7px; border-radius: 999px;
     }
-    .badge-best, .ok { background: #14532d; color: #86efac; }
-    .bloqueado { background: #450a0a; color: #fca5a5; }
-    .sin_precios { background: #422006; color: #fde047; }
-    .error { background: #1e293b; color: #cbd5e1; }
-    .meta { color: #94a3b8; font-size: 0.78rem; margin-top: 3px; word-break: break-all; }
-    .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
-    .photos img { width: 100%; height: 210px; object-fit: cover; border-radius: 10px; background: #1e293b; display: block; }
-    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .photos {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 10px; margin-top: 12px;
+    }
+    .photos img {
+      width: 100%; height: 200px; object-fit: cover;
+      border-radius: 10px; background: #1e293b; display: block;
+    }
     .hidden-input { display: none; }
-    a { color: #7dd3fc; font-size: 0.8rem; }
   </style>
 </head>
 <body>
   <div class="row">
-    <input id="workerUrl" type="url" placeholder="URL del Worker (ej: https://precios-hn.usuario.workers.dev)" />
-    <button id="saveWorker" class="secondary" type="button">Guardar Worker</button>
-  </div>
-
-  <div class="row">
-    <input id="q" type="text" placeholder="Buscar artículo (ej: iPhone 15, Samsung A55)..." autocomplete="off" />
-    <button id="btn" type="button">Buscar</button>
-    <button id="toggleSave" class="secondary" type="button">+ Precio</button>
-    <button id="btnSaved" class="secondary" type="button">Guardados</button>
+    <input id="q" type="text" placeholder="Buscar modelo o tienda (ej: iPhone 12, Jetstereo)..." autocomplete="off" />
+    <button id="btnBuscar" type="button">Buscar</button>
+    <button id="btnToggleForm" class="secondary" type="button">+ Agregar</button>
+    <button id="btnTodo" class="secondary" type="button">Ver todo</button>
   </div>
 
   <div id="panel" class="panel">
     <div class="row">
-      <input id="pName" type="text" placeholder="Artículo (ej: iPhone 15)" />
-      <input id="pStore" type="text" placeholder="Tienda (ej: Jetstereo, Diunsa)" />
-      <input id="pCity" type="text" placeholder="Ciudad (ej: San Pedro Sula)" />
-      <input id="pPrice" type="text" placeholder="Precio (ej: L 22,500)" />
-      <button id="savePrice" type="button">Guardar</button>
+      <input id="fTienda" type="text" placeholder="Tienda (ej: Jetstereo)" />
+      <input id="fModelo" type="text" placeholder="Modelo (ej: iPhone 12)" />
+      <input id="fPrecio" type="text" placeholder="Precio (ej: L 11,500)" />
+      <input id="fSucursal" type="text" placeholder="Sucursal (ej: Mall Multiplaza)" />
+      <button id="btnGuardar" type="button">Guardar</button>
     </div>
-    <div class="toolbar">
-      <button id="btnExport" class="secondary" type="button">Exportar JSON</button>
-      <label class="secondary" style="padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 700;">
+    <div class="row" style="margin-bottom:0;">
+      <button id="btnExportar" class="secondary" type="button">Exportar JSON</button>
+      <label class="btn-file secondary">
         Importar JSON
-        <input id="fileImport" class="hidden-input" type="file" accept=".json,application/json" />
+        <input id="fileImportar" class="hidden-input" type="file" accept=".json,application/json" />
       </label>
     </div>
   </div>
 
-  <p class="note">
-    Combina tus precios guardados por tienda en este dispositivo, enlaces directos de búsqueda, diagnóstico en vivo vía Cloudflare Worker (si configuras URL) y fotos de Openverse / Wikimedia Commons.
-  </p>
-  <div id="msg" class="msg">Busca un artículo o guarda precios por tienda en este dispositivo.</div>
+  <div id="msg" class="msg">Lista local de precios por tienda y sucursal (sin scraping en vivo).</div>
   <div id="feed"></div>
 
   <script>
-    const KEY = "precios_ref_v1";
-    const WORKER_KEY = "worker_precios_url_v1";
+    const KEY = "catalogo_tiendas_sucursales_v1";
 
-    const workerInput = document.getElementById("workerUrl");
+    // Ejemplos iniciales para probar el formato (puedes borrarlos o importar tu JSON)
+    const EJEMPLOS = [
+      { id: "ex-1", tienda: "Jetstereo", modelo: "iPhone 12", precio: "L 11,500", sucursal: "Mall Multiplaza" },
+      { id: "ex-2", tienda: "Diunsa", modelo: "iPhone 12", precio: "L 12,200", sucursal: "San Pedro Sula" },
+      { id: "ex-3", tienda: "El Gallo HN", modelo: "iPhone 13", precio: "L 15,900", sucursal: "Santa Cruz de Yojoa" }
+    ];
+
     const qInput = document.getElementById("q");
     const msgEl = document.getElementById("msg");
     const feedEl = document.getElementById("feed");
     const panel = document.getElementById("panel");
-
-    workerInput.value = localStorage.getItem(WORKER_KEY) || "";
 
     function esc(s = "") {
       return String(s).replace(/[&<>"']/g, m => ({
@@ -116,122 +102,40 @@
       }[m]));
     }
 
-    function leerGuardados() {
+    function leerDatos() {
       try {
-        const parsed = JSON.parse(localStorage.getItem(KEY) || "[]");
+        const raw = localStorage.getItem(KEY);
+        if (raw === null) {
+          localStorage.setItem(KEY, JSON.stringify(EJEMPLOS));
+          return [...EJEMPLOS];
+        }
+        const parsed = JSON.parse(raw);
         return Array.isArray(parsed) ? parsed : [];
       } catch (_) {
         return [];
       }
     }
 
-    function escribirGuardados(lista) {
-      localStorage.setItem(KEY, JSON.stringify(lista.slice(0, 300)));
+    function guardarDatos(lista) {
+      localStorage.setItem(KEY, JSON.stringify(lista.slice(0, 500)));
     }
 
-    function parsearMonto(texto = "") {
-      const limpio = String(texto).replace(/[^\d.,-]/g, "").trim();
-      if (!limpio) return NaN;
-      const num = Number(limpio.replace(/,/g, ""));
-      return Number.isFinite(num) && num > 0 ? num : NaN;
+    function parsearMonto(txt = "") {
+      const limpio = String(txt).replace(/[^\d.,-]/g, "").replace(/,/g, "").trim();
+      const n = Number(limpio);
+      return Number.isFinite(n) && n > 0 ? n : NaN;
     }
 
-    function formatoMonto(num) {
-      return "L " + num.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    function borrarRegistro(id) {
+      guardarDatos(leerDatos().filter(x => x.id !== id));
     }
 
-    function guardarPrecio(nombre, tienda, ciudad, precio) {
-      const lista = leerGuardados();
-      lista.unshift({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        nombre: nombre.trim(),
-        tienda: (tienda || "Sin tienda").trim(),
-        ciudad: ciudad.trim(),
-        precio: precio.trim(),
-        fecha: new Date().toISOString().slice(0, 10)
-      });
-      escribirGuardados(lista);
-    }
-
-    function borrarPrecio(id) {
-      escribirGuardados(leerGuardados().filter(x => x.id !== id));
-    }
-
-    function resumenPrecios(registros) {
-      const montos = registros.map(r => parsearMonto(r.precio)).filter(n => !Number.isNaN(n));
-      if (!montos.length) return null;
-      return {
-        min: Math.min(...montos),
-        max: Math.max(...montos),
-        avg: montos.reduce((a, b) => a + b, 0) / montos.length,
-        count: montos.length
-      };
-    }
-
-    function enlacesTiendas(term) {
-      const enc = encodeURIComponent(term);
-      const tiendas = [
-        { nombre: "Google Shopping", url: `https://www.google.com/search?tbm=shop&q=${enc}` },
-        { nombre: "El Gallo HN", url: `https://www.elgallomasgallo.com.hn/catalogsearch/result/?q=${enc}` },
-        { nombre: "Jetstereo", url: `https://www.jetstereo.com/catalogsearch/result/?q=${enc}` },
-        { nombre: "Diunsa", url: `https://www.diunsa.hn/catalogsearch/result/?q=${enc}` },
-        { nombre: "eBay", url: `https://www.ebay.com/sch/i.html?_nkw=${enc}` }
-      ];
-      return `<div class="store-links">${
-        tiendas.map(t => `<a class="store-link" href="${t.url}" target="_blank" rel="noopener noreferrer">${esc(t.nombre)}</a>`).join("")
-      }</div>`;
-    }
-
-    function renderGuardadosListado() {
-      const lista = leerGuardados();
-      feedEl.innerHTML = "";
-      if (!lista.length) {
-        msgEl.textContent = "No tienes precios guardados todavía.";
-        return;
-      }
-      msgEl.textContent = `Mostrando ${lista.length} referencia(s) guardada(s).`;
-
-      const sec = document.createElement("section");
-      sec.className = "item-block";
-      sec.innerHTML = `
-        <div class="item-title">Precios guardados por tienda</div>
-        <div class="saved-list">
-          ${lista.map(item => `
-            <div class="saved-row">
-              <div>
-                <strong>${esc(item.nombre)}</strong>
-                · <span style="color:#7dd3fc">${esc(item.tienda || "Sin tienda")}</span>
-                ${item.ciudad ? ` · <span style="color:#94a3b8">${esc(item.ciudad)}</span>` : ""}
-                <div class="saved-price">${esc(item.precio)}</div>
-              </div>
-              <div style="display:flex; gap:6px;">
-                <button type="button" class="secondary" style="padding:6px 10px; font-size:0.8rem;" data-buscar="${esc(item.nombre)}">Comparar</button>
-                <button type="button" class="danger" data-borrar="${esc(item.id)}">Borrar</button>
-              </div>
-            </div>
-          `).join("")}
-        </div>
-      `;
-
-      sec.querySelectorAll("[data-buscar]").forEach(btn => {
-        btn.addEventListener("click", () => buscar(btn.getAttribute("data-buscar")));
-      });
-      sec.querySelectorAll("[data-borrar]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          borrarPrecio(btn.getAttribute("data-borrar"));
-          renderGuardadosListado();
-        });
-      });
-
-      feedEl.appendChild(sec);
-    }
-
-    async function commonsFotos(term, limit = 6) {
+    async function commonsFotos(term, limit = 4) {
       try {
         const url =
           `https://commons.wikimedia.org/w/api.php?action=query&generator=search` +
           `&gsrnamespace=6&gsrsearch=${encodeURIComponent(term)}&gsrlimit=${limit}` +
-          `&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json&origin=*`;
+          `&prop=imageinfo&iiprop=url|mime&iiurlwidth=800&format=json&origin=*`;
         const data = await fetch(url).then(r => r.json());
         return Object.values(data.query?.pages || {})
           .map(p => p.imageinfo?.[0])
@@ -243,7 +147,7 @@
       }
     }
 
-    async function openverseFotos(term, limit = 6) {
+    async function openverseFotos(term, limit = 4) {
       try {
         const res = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(term)}&page_size=${limit}`);
         if (!res.ok) return [];
@@ -254,66 +158,37 @@
       }
     }
 
-    async function consultarWorker(term) {
-      const base = workerInput.value.trim().replace(/\/+$/, "");
-      if (!base) return null;
-      try {
-        const res = await fetch(`${base}/buscar?q=${encodeURIComponent(term)}`);
-        return await res.json();
-      } catch (err) {
-        return { error: err.message || "Error de red con el Worker", resultados: [] };
-      }
-    }
+    async function renderizar(filtro = "") {
+      const f = filtro.trim().toLowerCase();
+      const todos = leerDatos();
+      const filtrados = f
+        ? todos.filter(x =>
+            x.tienda.toLowerCase().includes(f) ||
+            x.modelo.toLowerCase().includes(f) ||
+            x.sucursal.toLowerCase().includes(f)
+          )
+        : todos;
 
-    async function buscar(query) {
-      const q = (query ?? qInput.value).trim();
-      if (!q) return;
-      qInput.value = q;
       feedEl.innerHTML = "";
-      msgEl.textContent = "Cargando...";
+      if (!filtrados.length) {
+        msgEl.textContent = f
+          ? `Sin registros guardados para "${filtro}".`
+          : "No hay registros guardados. Usa + Agregar o Importar JSON.";
+        return;
+      }
 
-      const ql = q.toLowerCase();
-      const matches = leerGuardados().filter(x =>
-        x.nombre.toLowerCase().includes(ql) ||
-        (x.tienda || "").toLowerCase().includes(ql) ||
-        (x.ciudad || "").toLowerCase().includes(ql)
-      );
-
+      // Agrupar por modelo para mostrar cada tienda y sucursal juntas
       const grupos = new Map();
-      for (const m of matches.slice(0, 40)) {
-        const key = m.nombre.toLowerCase();
-        if (!grupos.has(key)) grupos.set(key, { nombre: m.nombre, registros: [] });
-        grupos.get(key).registros.push(m);
+      for (const item of filtrados) {
+        const key = item.modelo.toLowerCase();
+        if (!grupos.has(key)) grupos.set(key, { modelo: item.modelo, items: [] });
+        grupos.get(key).items.push(item);
       }
-      if (!grupos.size) grupos.set(ql, { nombre: q, registros: [] });
 
-      const workerData = await consultarWorker(q);
-      msgEl.textContent = "";
-
-      if (workerData) {
-        const card = document.createElement("section");
-        card.className = "card";
-        const resultados = Array.isArray(workerData.resultados) ? workerData.resultados : [];
-        card.innerHTML = `
-          <div class="item-title">Diagnóstico en vivo por tienda (Worker)</div>
-          ${workerData.error ? `<p class="msg">Error: ${esc(workerData.error)}</p>` : ""}
-          ${resultados.length ? resultados.map(r => `
-            <div class="diag-row">
-              <div>
-                <strong>${esc(r.tienda)}</strong>
-                <span class="tag ${esc(r.estado || "error")}">${esc(r.estado || "error")}</span>
-                <div class="meta">HTTP ${esc(r.httpStatus)} · ${esc(r.diagnostico)} · ${esc(r.bytes)} bytes</div>
-                <div class="meta"><a href="${esc(r.urlFinal || r.urlBusqueda)}" target="_blank" rel="noopener noreferrer">Abrir URL final</a></div>
-                ${r.precios?.length ? `<div class="precios">Detectados: ${esc(r.precios.join(" · "))}</div>` : ""}
-              </div>
-            </div>
-          `).join("") : `<p class="msg">Sin resultados devueltos por el Worker.</p>`}
-        `;
-        feedEl.appendChild(card);
-      }
+      msgEl.textContent = `${filtrados.length} registro(s) en ${grupos.size} modelo(s).`;
 
       for (const grupo of grupos.values()) {
-        const ordenados = [...grupo.registros].sort((a, b) => {
+        const ordenados = [...grupo.items].sort((a, b) => {
           const ma = parsearMonto(a.precio);
           const mb = parsearMonto(b.precio);
           if (Number.isNaN(ma) && Number.isNaN(mb)) return 0;
@@ -322,128 +197,109 @@
           return ma - mb;
         });
 
-        const stats = resumenPrecios(ordenados);
-        const statsHtml = stats
-          ? `<div class="stats">
-               <span>Menor: <strong>${formatoMonto(stats.min)}</strong></span>
-               <span>Prom: <strong>${formatoMonto(stats.avg)}</strong></span>
-               <span>Mayor: <strong>${formatoMonto(stats.max)}</strong></span>
-               <span>Tiendas/regs: <strong>${stats.count}</strong></span>
-             </div>`
-          : "";
-
-        const listaHtml = ordenados.length
-          ? `<div class="saved-list">
-               ${ordenados.map((item, idx) => {
-                 const monto = parsearMonto(item.precio);
-                 const esMenor = idx === 0 && !Number.isNaN(monto);
-                 const diffTexto = (!esMenor && stats && !Number.isNaN(monto))
-                   ? ` · <span style="color:#fbbf24">+${formatoMonto(monto - stats.min)}</span>`
-                   : "";
-                 return `
-                   <div class="saved-row ${esMenor ? "best" : ""}">
-                     <div>
-                       <strong>${esc(item.tienda || "Sin tienda")}</strong>
-                       ${esMenor ? `<span class="badge-best">Más barato</span>` : ""}
-                       ${item.ciudad ? ` · <span style="color:#94a3b8">${esc(item.ciudad)}</span>` : ""}
-                       ${item.fecha ? ` · <span style="color:#64748b">${esc(item.fecha)}</span>` : ""}
-                       <div class="saved-price">${esc(item.precio)}${diffTexto}</div>
-                     </div>
-                     <button type="button" class="danger" data-borrar="${esc(item.id)}">Borrar</button>
-                   </div>
-                 `;
-               }).join("")}
-             </div>`
-          : `<p class="msg">Sin precios guardados para este artículo. Usa los enlaces de tienda o agrega con "+ Precio".</p>`;
-
         const [ov, cm] = await Promise.all([
-          openverseFotos(grupo.nombre, 6),
-          commonsFotos(grupo.nombre, 6)
+          openverseFotos(grupo.modelo, 3),
+          commonsFotos(grupo.modelo, 3)
         ]);
         const seen = new Set();
         const fotos = [...ov, ...cm].filter(u => u && !seen.has(u) && seen.add(u));
 
-        const fotosHtml = fotos.length
-          ? `<div class="photos">${fotos.map(src => `<img src="${esc(src)}" alt="${esc(grupo.nombre)}" loading="lazy" onerror="this.remove()" />`).join("")}</div>`
-          : `<p class="msg">Sin fotos disponibles para este artículo.</p>`;
-
-        const sec = document.createElement("section");
-        sec.className = "item-block";
-        sec.innerHTML = `
-          <div class="item-title">${esc(grupo.nombre)}</div>
-          ${enlacesTiendas(grupo.nombre)}
-          ${statsHtml}
-          ${listaHtml}
-          ${fotosHtml}
+        const card = document.createElement("section");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="title">${esc(grupo.modelo)}</div>
+          <div class="price-list">
+            ${ordenados.map((it, idx) => {
+              const esMenor = idx === 0 && !Number.isNaN(parsearMonto(it.precio));
+              return `
+                <div class="price-item ${esMenor ? "best" : ""}">
+                  <div class="line">
+                    <strong>${esc(it.tienda)}</strong> — ${esc(it.modelo)} —
+                    <span class="price">${esc(it.precio)}</span> —
+                    <span style="color:#94a3b8">${esc(it.sucursal || "Sin sucursal")}</span>
+                    ${esMenor ? `<span class="badge">Menor</span>` : ""}
+                  </div>
+                  <button type="button" class="danger" data-del="${esc(it.id)}">Borrar</button>
+                </div>
+              `;
+            }).join("")}
+          </div>
+          ${fotos.length ? `<div class="photos">${fotos.map(u => `<img src="${esc(u)}" alt="${esc(grupo.modelo)}" loading="lazy" onerror="this.remove()" />`).join("")}</div>` : ""}
         `;
 
-        sec.querySelectorAll("[data-borrar]").forEach(btn => {
+        card.querySelectorAll("[data-del]").forEach(btn => {
           btn.addEventListener("click", () => {
-            borrarPrecio(btn.getAttribute("data-borrar"));
-            buscar(q);
+            borrarRegistro(btn.getAttribute("data-del"));
+            renderizar(qInput.value);
           });
         });
 
-        feedEl.appendChild(sec);
+        feedEl.appendChild(card);
       }
     }
 
-    document.getElementById("saveWorker").addEventListener("click", () => {
-      const val = workerInput.value.trim().replace(/\/+$/, "");
-      localStorage.setItem(WORKER_KEY, val);
-      msgEl.textContent = val ? `Worker guardado: ${val}` : "Worker limpiado.";
-    });
-
-    document.getElementById("toggleSave").addEventListener("click", () => {
+    document.getElementById("btnToggleForm").addEventListener("click", () => {
       panel.style.display = panel.style.display === "block" ? "none" : "block";
     });
 
-    document.getElementById("btnSaved").addEventListener("click", renderGuardadosListado);
+    document.getElementById("btnGuardar").addEventListener("click", () => {
+      const tienda = document.getElementById("fTienda").value.trim();
+      const modelo = document.getElementById("fModelo").value.trim();
+      const precio = document.getElementById("fPrecio").value.trim();
+      const sucursal = document.getElementById("fSucursal").value.trim();
+      if (!tienda || !modelo || !precio) return;
 
-    document.getElementById("savePrice").addEventListener("click", () => {
-      const n = document.getElementById("pName").value.trim();
-      const t = document.getElementById("pStore").value.trim();
-      const c = document.getElementById("pCity").value.trim();
-      const p = document.getElementById("pPrice").value.trim();
-      if (!n || !p) return;
-      guardarPrecio(n, t, c, p);
-      document.getElementById("pName").value = "";
-      document.getElementById("pStore").value = "";
-      document.getElementById("pCity").value = "";
-      document.getElementById("pPrice").value = "";
+      const lista = leerDatos();
+      lista.unshift({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        tienda, modelo, precio, sucursal
+      });
+      guardarDatos(lista);
+
+      document.getElementById("fTienda").value = "";
+      document.getElementById("fModelo").value = "";
+      document.getElementById("fPrecio").value = "";
+      document.getElementById("fSucursal").value = "";
       panel.style.display = "none";
-      buscar(n);
+      qInput.value = modelo;
+      renderizar(modelo);
     });
 
-    document.getElementById("btnExport").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(leerGuardados(), null, 2)], { type: "application/json" });
+    document.getElementById("btnBuscar").addEventListener("click", () => renderizar(qInput.value));
+    document.getElementById("btnTodo").addEventListener("click", () => {
+      qInput.value = "";
+      renderizar("");
+    });
+    qInput.addEventListener("keydown", e => { if (e.key === "Enter") renderizar(qInput.value); });
+
+    document.getElementById("btnExportar").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(leerDatos(), null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "precios_por_tienda.json";
+      a.download = "precios_sucursales.json";
       a.click();
       URL.revokeObjectURL(a.href);
     });
 
-    document.getElementById("fileImport").addEventListener("change", e => {
+    document.getElementById("fileImportar").addEventListener("change", e => {
       const f = e.target.files?.[0];
       if (!f) return;
       const r = new FileReader();
       r.onload = () => {
         try {
           const data = JSON.parse(String(r.result || "[]"));
-          if (!Array.isArray(data)) throw new Error("Formato inválido");
-          const normalizada = data
-            .filter(x => x && x.nombre && x.precio)
+          if (!Array.isArray(data)) throw new Error("El JSON debe ser un arreglo");
+          const limpios = data
+            .filter(x => x && x.tienda && x.modelo && x.precio)
             .map((x, i) => ({
               id: x.id || `imp-${Date.now()}-${i}`,
-              nombre: String(x.nombre).trim(),
-              tienda: String(x.tienda || "Sin tienda").trim(),
-              ciudad: String(x.ciudad || "").trim(),
+              tienda: String(x.tienda).trim(),
+              modelo: String(x.modelo).trim(),
               precio: String(x.precio).trim(),
-              fecha: String(x.fecha || "").slice(0, 10)
+              sucursal: String(x.sucursal || "").trim()
             }));
-          escribirGuardados([...normalizada, ...leerGuardados()]);
-          renderGuardadosListado();
+          guardarDatos([...limpios, ...leerDatos()]);
+          renderizar(qInput.value);
         } catch (err) {
           msgEl.textContent = "Error al importar JSON: " + err.message;
         }
@@ -452,8 +308,7 @@
       e.target.value = "";
     });
 
-    document.getElementById("btn").addEventListener("click", () => buscar());
-    qInput.addEventListener("keydown", e => { if (e.key === "Enter") buscar(); });
+    renderizar("");
   </script>
 </body>
 </html>
