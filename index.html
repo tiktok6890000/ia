@@ -7,7 +7,7 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 860px; margin: 0 auto; }
-    .row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
     input {
       flex: 1; min-width: 180px; padding: 11px 12px; border-radius: 10px;
       border: 1px solid #334155; background: #0b1220; color: #f8fafc; font-size: 0.95rem;
@@ -17,24 +17,30 @@
       background: #38bdf8; color: #0b1220; font-weight: 700; cursor: pointer; font-size: 0.9rem;
     }
     .secondary { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
-    .msg { color: #94a3b8; font-size: 0.86rem; margin-bottom: 12px; line-height: 1.4; }
+    .filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .chip {
+      padding: 6px 11px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+      background: #1e293b; color: #cbd5e1; border: 1px solid #334155; cursor: pointer;
+    }
+    .chip.active { background: #38bdf8; color: #0b1220; border-color: #38bdf8; }
+    .msg { color: #94a3b8; font-size: 0.86rem; margin-bottom: 10px; line-height: 1.4; }
     .card {
-      background: #111827; border: 1px solid #1e293b; border-radius: 14px;
-      padding: 14px; margin-bottom: 12px;
+      background: #111827; border: 1px solid #1e293b; border-radius: 12px;
+      padding: 12px; margin-bottom: 10px;
     }
     .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
     .ok { background: #14532d; color: #86efac; }
     .warn { background: #422006; color: #fde047; }
     .err { background: #450a0a; color: #fca5a5; }
-    .meta { color: #94a3b8; font-size: 0.8rem; margin-top: 5px; word-break: break-all; }
-    .precios { color: #22c55e; font-size: 0.9rem; margin-top: 8px; font-weight: 700; line-height: 1.5; }
+    .meta { color: #94a3b8; font-size: 0.79rem; margin-top: 4px; word-break: break-all; }
+    .precios { color: #22c55e; font-size: 0.86rem; margin-top: 6px; font-weight: 700; line-height: 1.5; }
     .manual-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
-    .price-input { width: 140px; flex: 0 0 auto; padding: 6px 10px; font-size: 0.85rem; }
+    .price-input { width: 145px; flex: 0 0 auto; padding: 6px 10px; font-size: 0.85rem; }
     .summary { color: #22c55e; font-size: 0.9rem; font-weight: 700; margin-bottom: 12px; }
     .photos {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      gap: 10px; margin-top: 12px;
+      gap: 10px; margin-top: 10px;
     }
     .photos img { width: 100%; height: 170px; object-fit: cover; border-radius: 10px; background: #1e293b; display: block; }
     a { color: #7dd3fc; font-size: 0.82rem; }
@@ -42,12 +48,18 @@
 </head>
 <body>
   <div class="row">
-    <input id="q" type="text" placeholder="Buscar en vivo (ej: Samsung S24, iPhone 15, LG Smart TV)..." autocomplete="off" />
+    <input id="q" type="text" placeholder="Buscar en vivo (ej: Galaxy S24, iPhone 15, LG Smart TV)..." autocomplete="off" />
     <button id="btn" type="button">Buscar</button>
     <button id="clearBtn" type="button" class="secondary">Limpiar</button>
   </div>
 
-  <div id="msg" class="msg">Conectado a proxy-tiendas vía Cloudflare Worker. Incluye tiendas de Honduras + eBay.</div>
+  <div class="filters" id="filters">
+    <button type="button" class="chip active" data-filter="all">Todas</button>
+    <button type="button" class="chip" data-filter="prices">Con precios</button>
+    <button type="button" class="chip" data-filter="blocked">Bloqueadas / Error</button>
+  </div>
+
+  <div id="msg" class="msg">Conectado a proxy-tiendas vía Cloudflare Worker.</div>
   <div id="summary" class="summary"></div>
   <div id="out"></div>
 
@@ -55,7 +67,6 @@
     const PROXY_URL = "https://proxy-tiendas.tiktok-6890000.workers.dev";
 
     const TIENDAS = [
-      // Cadenas de electrodomésticos, tecnología y departamentales a nivel nacional
       { id: "gallo", nombre: "El Gallo HN", url: q => `https://www.elgallomasgallo.com.hn/catalogsearch/result/?q=${encodeURIComponent(q)}` },
       { id: "jet", nombre: "Jetstereo", url: q => `https://www.jetstereo.com/catalogsearch/result/?q=${encodeURIComponent(q)}` },
       { id: "diunsa", nombre: "Diunsa", url: q => `https://www.diunsa.hn/catalogsearch/result/?q=${encodeURIComponent(q)}` },
@@ -70,8 +81,6 @@
       { id: "sycom", nombre: "Sycom HN", url: q => `https://sycomhn.com/?s=${encodeURIComponent(q)}&post_type=product` },
       { id: "acosa", nombre: "ACOSA HN", url: q => `https://acosa.com.hn/catalogsearch/result/?q=${encodeURIComponent(q)}` },
       { id: "compustore", nombre: "Compustore HN", url: q => `https://www.google.com/search?q=site:compustore.hn+${encodeURIComponent(q)}` },
-
-      // Referencia internacional
       { id: "ebay", nombre: "eBay", url: q => `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(q)}` }
     ];
 
@@ -80,42 +89,70 @@
     const summaryEl = document.getElementById("summary");
     const outEl = document.getElementById("out");
 
+    let ultimoQuery = "";
+    let ultimosResultados = [];
+    let ultimasFotos = [];
+    let filtroActual = "all";
+
     function esc(s = "") {
       return String(s).replace(/[&<>"']/g, m => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
       }[m]));
     }
 
-    function extraerPrecios(html) {
-      const set = new Set();
+    function normalizarMonto(raw) {
+      const limpio = String(raw)
+        .replace(/(?:L\.?|HNL|LPS\.?|\$)/gi, "")
+        .replace(/,/g, "")
+        .trim();
+      const num = parseFloat(limpio);
+      if (Number.isNaN(num) || num < 50 || num > 500000) return null;
+      return num;
+    }
 
-      // 1) Buscar precios en JSON-LD o atributos comunes
-      const rxJson = /"(?:price|lowPrice|highPrice)"\s*:\s*"?(\d{2,7}(?:\.\d{1,2})?)"?/gi;
+    function extraerPrecios(html) {
+      const encontrados = new Map();
+
+      const rxJson = /"(?:price|lowPrice)"\s*:\s*"?(\d{2,6}(?:\.\d{1,2})?)"?/gi;
       let jm;
       while ((jm = rxJson.exec(html)) !== null) {
-        set.add(`L ${jm[1]}`);
-        if (set.size >= 10) break;
+        const val = normalizarMonto(jm[1]);
+        if (val !== null) {
+          const key = `HNL_${val.toFixed(2)}`;
+          if (!encontrados.has(key)) {
+            encontrados.set(key, `L ${val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+          }
+        }
+        if (encontrados.size >= 8) break;
       }
 
-      // 2) Buscar en texto visible
       const texto = html
         .replace(/<script[\s\S]*?<\/script>/gi, " ")
         .replace(/<style[\s\S]*?<\/style>/gi, " ")
         .replace(/<[^>]+>/g, " ");
 
       const rxList = [
-        /\bL\.?\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/g,
-        /\bHNL\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/gi,
-        /\bLPS\.?\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/gi,
+        /\b(?:L\.?|HNL|LPS\.?)\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/gi,
         /\$\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/g
       ];
+
       for (const rx of rxList) {
         for (const m of texto.match(rx) || []) {
-          set.add(m.replace(/\s+/g, " ").trim());
-          if (set.size >= 12) break;
+          const val = normalizarMonto(m);
+          if (val === null) continue;
+          const esUsd = m.trim().startsWith("$");
+          const key = `${esUsd ? "USD" : "HNL"}_${val.toFixed(2)}`;
+          if (!encontrados.has(key)) {
+            encontrados.set(
+              key,
+              `${esUsd ? "$" : "L"} ${val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+            );
+          }
+          if (encontrados.size >= 12) break;
         }
       }
-      return [...set];
+
+      return [...encontrados.values()].slice(0, 4);
     }
 
     function actualizarResumen() {
@@ -159,7 +196,7 @@
             url: targetUrl,
             clase: "warn",
             estado: `HTTP ${statusReal}`,
-            detalle: `${html.length} bytes (la tienda puede bloquear bots o pedir CAPTCHA).`,
+            detalle: `${html.length} bytes (bloqueo/CAPTCHA o ruta distinta).`,
             precios
           };
         }
@@ -170,7 +207,7 @@
           url: targetUrl,
           clase: "ok",
           estado: `HTTP ${statusReal}`,
-          detalle: `${html.length} bytes leídos${precios.length ? "" : " (sin precios visibles en el HTML estático; puede cargar por JS)"}`,
+          detalle: `${html.length} bytes leídos${precios.length ? "" : " (sin precios en HTML estático)"}`,
           precios
         };
       } catch (err) {
@@ -179,8 +216,8 @@
           tienda: tienda.nombre,
           url: targetUrl,
           clase: "err",
-          estado: "ERROR DE CONEXIÓN",
-          detalle: err?.name === "AbortError" ? "Timeout (12s)" : (err?.message || "No se pudo conectar al Worker"),
+          estado: "ERROR",
+          detalle: err?.name === "AbortError" ? "Timeout (12s)" : (err?.message || "Sin conexión"),
           precios: []
         };
       }
@@ -200,22 +237,15 @@
       }
     }
 
-    async function buscar() {
-      const q = qEl.value.trim();
-      if (!q) return;
-      outEl.innerHTML = "";
-      summaryEl.textContent = "";
-      msgEl.textContent = `Consultando "${q}" en ${TIENDAS.length} tiendas...`;
+    function renderizar() {
+      const filtrados = ultimosResultados.filter(r => {
+        if (filtroActual === "prices") return r.precios.length > 0;
+        if (filtroActual === "blocked") return r.clase !== "ok";
+        return true;
+      });
 
-      const [resultados, fotos] = await Promise.all([
-        Promise.all(TIENDAS.map(t => consultarTienda(t, q))),
-        fotosCommons(q, 3)
-      ]);
-
-      msgEl.textContent = `Listo para "${q}" (${TIENDAS.length} tiendas).`;
-
-      outEl.innerHTML = resultados.map(r => {
-        const key = `precio_${q.toLowerCase()}_${r.id}`;
+      const cardsHtml = filtrados.map(r => {
+        const key = `precio_${ultimoQuery.toLowerCase()}_${r.id}`;
         const saved = localStorage.getItem(key) || "";
         return `
           <section class="card">
@@ -228,17 +258,28 @@
               <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Abrir en tienda</a>
               <input class="price-input" type="number" step="0.01" placeholder="Anotar precio" value="${esc(saved)}" data-key="${esc(key)}" data-tienda="${esc(r.tienda)}" />
             </div>
-            ${r.precios.length ? `<div class="precios">${esc(r.precios.join(" · "))}</div>` : ""}
+            ${r.precios.length ? `
+              <details style="margin-top:8px;">
+                <summary style="cursor:pointer;color:#22c55e;font-weight:700;font-size:0.84rem;">
+                  Ver precios detectados (${r.precios.length})
+                </summary>
+                <div class="precios">${esc(r.precios.join(" · "))}</div>
+              </details>
+            ` : ""}
           </section>
         `;
-      }).join("") + (fotos.length ? `
+      }).join("");
+
+      const fotosHtml = ultimasFotos.length ? `
         <section class="card">
           <strong>Fotos de referencia</strong>
           <div class="photos">
-            ${fotos.map(src => `<img src="${esc(src)}" alt="${esc(q)}" loading="lazy" onerror="this.remove()" />`).join("")}
+            ${ultimasFotos.map(src => `<img src="${esc(src)}" alt="${esc(ultimoQuery)}" loading="lazy" onerror="this.remove()" />`).join("")}
           </div>
         </section>
-      ` : "");
+      ` : "";
+
+      outEl.innerHTML = (cardsHtml || `<section class="card"><div class="meta">No hay tiendas en este filtro.</div></section>`) + fotosHtml;
 
       document.querySelectorAll(".price-input").forEach(inp => {
         inp.addEventListener("input", () => {
@@ -249,9 +290,39 @@
       actualizarResumen();
     }
 
+    async function buscar() {
+      const q = qEl.value.trim();
+      if (!q) return;
+      ultimoQuery = q;
+      outEl.innerHTML = "";
+      summaryEl.textContent = "";
+      msgEl.textContent = `Consultando "${q}" en ${TIENDAS.length} tiendas...`;
+
+      const [resultados, fotos] = await Promise.all([
+        Promise.all(TIENDAS.map(t => consultarTienda(t, q))),
+        fotosCommons(q, 3)
+      ]);
+
+      ultimosResultados = resultados;
+      ultimasFotos = fotos;
+      msgEl.textContent = `Listo para "${q}" (${TIENDAS.length} tiendas).`;
+      renderizar();
+    }
+
+    document.getElementById("filters").addEventListener("click", e => {
+      const btn = e.target.closest(".chip");
+      if (!btn) return;
+      filtroActual = btn.dataset.filter;
+      document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c === btn));
+      if (ultimosResultados.length) renderizar();
+    });
+
     document.getElementById("btn").addEventListener("click", buscar);
     document.getElementById("clearBtn").addEventListener("click", () => {
       qEl.value = "";
+      ultimoQuery = "";
+      ultimosResultados = [];
+      ultimasFotos = [];
       outEl.innerHTML = "";
       summaryEl.textContent = "";
       msgEl.textContent = "Listo para una nueva búsqueda.";
