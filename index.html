@@ -6,10 +6,10 @@
   <title>Artículos, Precios por Tienda y Fotos</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 820px; margin: 0 auto; }
+    body { background: #0f172a; color: #f8fafc; padding: 14px; max-width: 860px; margin: 0 auto; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
     input {
-      flex: 1; min-width: 140px; padding: 11px 12px; border-radius: 10px;
+      flex: 1; min-width: 150px; padding: 11px 12px; border-radius: 10px;
       border: 1px solid #334155; background: #0b1220; color: #f8fafc; font-size: 0.95rem;
     }
     button {
@@ -23,15 +23,15 @@
       background: #1e293b; border: 1px solid #334155; border-radius: 12px;
       padding: 12px; margin-bottom: 14px; display: none;
     }
-    .msg { color: #94a3b8; font-size: 0.88rem; margin-bottom: 14px; }
+    .msg { color: #94a3b8; font-size: 0.88rem; margin-bottom: 12px; }
     .note { color: #94a3b8; font-size: 0.8rem; margin-bottom: 10px; line-height: 1.35; }
-    .stats {
-      display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
-      font-size: 0.84rem; color: #cbd5e1;
+    .card, .item-block {
+      background: #111827; border: 1px solid #1e293b; border-radius: 14px;
+      padding: 14px; margin-bottom: 16px;
     }
-    .stats span {
-      background: #0b1220; border: 1px solid #334155; border-radius: 8px; padding: 5px 9px;
-    }
+    .item-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
+    .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: 0.84rem; color: #cbd5e1; }
+    .stats span { background: #0b1220; border: 1px solid #334155; border-radius: 8px; padding: 5px 9px; }
     .store-links { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
     .store-link {
       text-decoration: none; font-size: 0.8rem; font-weight: 600;
@@ -39,31 +39,37 @@
       border-radius: 8px; padding: 6px 10px;
     }
     .saved-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-    .saved-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      background: #0b1220; border: 1px solid #1e293b; border-radius: 8px; padding: 8px 10px;
-      font-size: 0.88rem;
+    .saved-row, .diag-row {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+      padding: 10px 12px; margin-bottom: 8px; font-size: 0.88rem;
     }
     .saved-row.best { border-color: #15803d; background: #071b12; }
-    .saved-price { color: #22c55e; font-weight: 700; }
-    .badge-best {
+    .saved-price, .precios { color: #22c55e; font-weight: 700; margin-top: 3px; }
+    .badge-best, .tag {
       display: inline-block; margin-left: 6px; font-size: 0.72rem; font-weight: 700;
-      color: #86efac; background: #14532d; padding: 2px 6px; border-radius: 999px;
+      padding: 2px 8px; border-radius: 999px;
     }
-    .item-block { margin-bottom: 26px; background: #111827; border: 1px solid #1e293b; border-radius: 14px; padding: 14px; }
-    .item-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
-    .photos { display: flex; flex-direction: column; gap: 10px; }
-    .photos img {
-      width: 100%; max-height: 360px; object-fit: cover;
-      border-radius: 10px; background: #1e293b; display: block;
-    }
+    .badge-best, .ok { background: #14532d; color: #86efac; }
+    .bloqueado { background: #450a0a; color: #fca5a5; }
+    .sin_precios { background: #422006; color: #fde047; }
+    .error { background: #1e293b; color: #cbd5e1; }
+    .meta { color: #94a3b8; font-size: 0.78rem; margin-top: 3px; word-break: break-all; }
+    .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+    .photos img { width: 100%; height: 210px; object-fit: cover; border-radius: 10px; background: #1e293b; display: block; }
     .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
     .hidden-input { display: none; }
+    a { color: #7dd3fc; font-size: 0.8rem; }
   </style>
 </head>
 <body>
   <div class="row">
-    <input id="q" type="text" placeholder="Buscar artículo (ej: iPhone 15, Samsung)..." autocomplete="off" />
+    <input id="workerUrl" type="url" placeholder="URL del Worker (ej: https://precios-hn.usuario.workers.dev)" />
+    <button id="saveWorker" class="secondary" type="button">Guardar Worker</button>
+  </div>
+
+  <div class="row">
+    <input id="q" type="text" placeholder="Buscar artículo (ej: iPhone 15, Samsung A55)..." autocomplete="off" />
     <button id="btn" type="button">Buscar</button>
     <button id="toggleSave" class="secondary" type="button">+ Precio</button>
     <button id="btnSaved" class="secondary" type="button">Guardados</button>
@@ -87,17 +93,22 @@
   </div>
 
   <p class="note">
-    Nota: un HTML estático no puede leer precios en vivo de otras tiendas por CORS/bloqueos. Aquí comparas los precios que registras por tienda y abres búsquedas directas.
+    Combina tus precios guardados por tienda en este dispositivo, enlaces directos de búsqueda, diagnóstico en vivo vía Cloudflare Worker (si configuras URL) y fotos de Openverse / Wikimedia Commons.
   </p>
   <div id="msg" class="msg">Busca un artículo o guarda precios por tienda en este dispositivo.</div>
   <div id="feed"></div>
 
   <script>
     const KEY = "precios_ref_v1";
+    const WORKER_KEY = "worker_precios_url_v1";
+
+    const workerInput = document.getElementById("workerUrl");
     const qInput = document.getElementById("q");
     const msgEl = document.getElementById("msg");
     const feedEl = document.getElementById("feed");
     const panel = document.getElementById("panel");
+
+    workerInput.value = localStorage.getItem(WORKER_KEY) || "";
 
     function esc(s = "") {
       return String(s).replace(/[&<>"']/g, m => ({
@@ -121,8 +132,7 @@
     function parsearMonto(texto = "") {
       const limpio = String(texto).replace(/[^\d.,-]/g, "").trim();
       if (!limpio) return NaN;
-      const normalizado = limpio.replace(/,/g, "");
-      const num = Number(normalizado);
+      const num = Number(limpio.replace(/,/g, ""));
       return Number.isFinite(num) && num > 0 ? num : NaN;
     }
 
@@ -144,17 +154,18 @@
     }
 
     function borrarPrecio(id) {
-      const lista = leerGuardados().filter(x => x.id !== id);
-      escribirGuardados(lista);
+      escribirGuardados(leerGuardados().filter(x => x.id !== id));
     }
 
     function resumenPrecios(registros) {
       const montos = registros.map(r => parsearMonto(r.precio)).filter(n => !Number.isNaN(n));
       if (!montos.length) return null;
-      const min = Math.min(...montos);
-      const max = Math.max(...montos);
-      const avg = montos.reduce((a, b) => a + b, 0) / montos.length;
-      return { min, max, avg, count: montos.length };
+      return {
+        min: Math.min(...montos),
+        max: Math.max(...montos),
+        avg: montos.reduce((a, b) => a + b, 0) / montos.length,
+        count: montos.length
+      };
     }
 
     function enlacesTiendas(term) {
@@ -216,16 +227,20 @@
     }
 
     async function commonsFotos(term, limit = 6) {
-      const url =
-        `https://commons.wikimedia.org/w/api.php?action=query&generator=search` +
-        `&gsrnamespace=6&gsrsearch=${encodeURIComponent(term)}&gsrlimit=${limit}` +
-        `&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json&origin=*`;
-      const data = await fetch(url).then(r => r.json());
-      return Object.values(data.query?.pages || {})
-        .map(p => p.imageinfo?.[0])
-        .filter(info => info && info.mime?.startsWith("image/"))
-        .map(info => info.thumburl || info.url)
-        .filter(u => !/logo|icon|svg|flag|diagram/i.test(u));
+      try {
+        const url =
+          `https://commons.wikimedia.org/w/api.php?action=query&generator=search` +
+          `&gsrnamespace=6&gsrsearch=${encodeURIComponent(term)}&gsrlimit=${limit}` +
+          `&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json&origin=*`;
+        const data = await fetch(url).then(r => r.json());
+        return Object.values(data.query?.pages || {})
+          .map(p => p.imageinfo?.[0])
+          .filter(info => info && info.mime?.startsWith("image/"))
+          .map(info => info.thumburl || info.url)
+          .filter(u => !/logo|icon|svg|flag|diagram/i.test(u));
+      } catch (_) {
+        return [];
+      }
     }
 
     async function openverseFotos(term, limit = 6) {
@@ -236,6 +251,17 @@
         return (data.results || []).map(r => r.thumbnail || r.url).filter(Boolean);
       } catch (_) {
         return [];
+      }
+    }
+
+    async function consultarWorker(term) {
+      const base = workerInput.value.trim().replace(/\/+$/, "");
+      if (!base) return null;
+      try {
+        const res = await fetch(`${base}/buscar?q=${encodeURIComponent(term)}`);
+        return await res.json();
+      } catch (err) {
+        return { error: err.message || "Error de red con el Worker", resultados: [] };
       }
     }
 
@@ -259,11 +285,32 @@
         if (!grupos.has(key)) grupos.set(key, { nombre: m.nombre, registros: [] });
         grupos.get(key).registros.push(m);
       }
-      if (!grupos.size) {
-        grupos.set(ql, { nombre: q, registros: [] });
-      }
+      if (!grupos.size) grupos.set(ql, { nombre: q, registros: [] });
 
+      const workerData = await consultarWorker(q);
       msgEl.textContent = "";
+
+      if (workerData) {
+        const card = document.createElement("section");
+        card.className = "card";
+        const resultados = Array.isArray(workerData.resultados) ? workerData.resultados : [];
+        card.innerHTML = `
+          <div class="item-title">Diagnóstico en vivo por tienda (Worker)</div>
+          ${workerData.error ? `<p class="msg">Error: ${esc(workerData.error)}</p>` : ""}
+          ${resultados.length ? resultados.map(r => `
+            <div class="diag-row">
+              <div>
+                <strong>${esc(r.tienda)}</strong>
+                <span class="tag ${esc(r.estado || "error")}">${esc(r.estado || "error")}</span>
+                <div class="meta">HTTP ${esc(r.httpStatus)} · ${esc(r.diagnostico)} · ${esc(r.bytes)} bytes</div>
+                <div class="meta"><a href="${esc(r.urlFinal || r.urlBusqueda)}" target="_blank" rel="noopener noreferrer">Abrir URL final</a></div>
+                ${r.precios?.length ? `<div class="precios">Detectados: ${esc(r.precios.join(" · "))}</div>` : ""}
+              </div>
+            </div>
+          `).join("") : `<p class="msg">Sin resultados devueltos por el Worker.</p>`}
+        `;
+        feedEl.appendChild(card);
+      }
 
       for (const grupo of grupos.values()) {
         const ordenados = [...grupo.registros].sort((a, b) => {
@@ -307,19 +354,17 @@
                  `;
                }).join("")}
              </div>`
-          : `<p class="msg">Sin precios registrados por tienda todavía. Usa los accesos rápidos o agrega precios con "+ Precio".</p>`;
+          : `<p class="msg">Sin precios guardados para este artículo. Usa los enlaces de tienda o agrega con "+ Precio".</p>`;
 
         const [ov, cm] = await Promise.all([
           openverseFotos(grupo.nombre, 6),
-          commonsFotos(grupo.nombre, 6).catch(() => [])
+          commonsFotos(grupo.nombre, 6)
         ]);
         const seen = new Set();
         const fotos = [...ov, ...cm].filter(u => u && !seen.has(u) && seen.add(u));
 
         const fotosHtml = fotos.length
-          ? `<div class="photos">
-               ${fotos.map(src => `<img src="${esc(src)}" alt="${esc(grupo.nombre)}" loading="lazy" onerror="this.remove()" />`).join("")}
-             </div>`
+          ? `<div class="photos">${fotos.map(src => `<img src="${esc(src)}" alt="${esc(grupo.nombre)}" loading="lazy" onerror="this.remove()" />`).join("")}</div>`
           : `<p class="msg">Sin fotos disponibles para este artículo.</p>`;
 
         const sec = document.createElement("section");
@@ -342,6 +387,12 @@
         feedEl.appendChild(sec);
       }
     }
+
+    document.getElementById("saveWorker").addEventListener("click", () => {
+      const val = workerInput.value.trim().replace(/\/+$/, "");
+      localStorage.setItem(WORKER_KEY, val);
+      msgEl.textContent = val ? `Worker guardado: ${val}` : "Worker limpiado.";
+    });
 
     document.getElementById("toggleSave").addEventListener("click", () => {
       panel.style.display = panel.style.display === "block" ? "none" : "block";
